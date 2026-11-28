@@ -665,7 +665,7 @@ with sync_playwright() as p:
 
     # 41) 참조 시스템 상자·본문 골라 댓글
     pg.goto(URL + "#/p/cm1"); pg.wait_for_timeout(300)
-    empty = pg.locator("#refBox.empty").count() == 1
+    empty = pg.locator("#refBox.rb-empty").count() == 1
     pg.click("#refAdd"); pg.wait_for_timeout(100); type_ko(pg, "전투"); pg.wait_for_timeout(100); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
     added = pg.locator("#refBox .rb-i a").count() == 1
     pg.reload(); pg.wait_for_timeout(400); kept = pg.locator("#refBox .rb-i a").count() == 1
@@ -691,6 +691,18 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.removeItem('wiki-hl')")
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 43) 넓은 화면: 고른 글 옆에 댓글 칸·카드 (구글 문서처럼)
+    vp = pg.viewport_size; pg.set_viewport_size({"width": 1900, "height": 900})
+    pg.goto(URL + "#/p/cm1"); pg.wait_for_timeout(400)
+    pg.evaluate("(() => { const p = document.querySelector('#pDoc p'); const r = document.createRange(); r.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(r); })()")
+    pg.dispatch_event("#pDoc", "mouseup"); pg.wait_for_timeout(100); pg.click("#qcBtn"); pg.wait_for_timeout(200)
+    draft = pg.locator("#cRail #cDraft").count() == 1
+    type_ko(pg, "옆 댓글"); pg.keyboard.press("Control+Enter"); pg.wait_for_timeout(500)
+    card = pg.locator("#cRail .rcard[data-rc]", has_text="옆 댓글").count() == 1 and pg.locator("#cDraft").count() == 0
+    side = pg.evaluate("(() => { const k = document.querySelector('#cRail .rcard[data-rc]'), d = document.querySelector('#pDoc'); return k.getBoundingClientRect().left > d.getBoundingClientRect().right; })()")
+    check("넓은 화면: 고른 글 옆에 댓글 칸 → 등록하면 옆에 카드", draft and card and side, f"{draft},{card},{side}")
+    pg.set_viewport_size(vp)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

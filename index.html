@@ -494,9 +494,9 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .favb{font-size:17px;color:var(--muted)} .favb.on{color:#f5b700}
 .content.cwv{position:relative}
 .refbox{width:220px;border:1px solid var(--line);border-radius:8px;background:var(--side);padding:8px 10px 8px 12px;font-size:13px;z-index:2}
-.refbox.side{position:absolute;left:calc(100% + 8px);top:22px}
-.refbox.top{float:right;margin:14px 0 10px 18px}
-.refbox.empty{opacity:.45;border-style:dashed;cursor:pointer} .refbox.empty:hover{opacity:1}
+.refbox.rb-side{position:absolute;left:calc(100% + 8px);top:22px}
+.refbox.rb-top{float:right;margin:14px 0 10px 18px}
+.refbox.rb-empty{opacity:.45;border-style:dashed;cursor:pointer} .refbox.rb-empty:hover{opacity:1}
 .rb-h{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:12px;color:var(--sub);margin-bottom:4px}
 .rb-add{border:0;background:none;color:var(--sub);font-size:16px;cursor:pointer;padding:0 4px;border-radius:4px} .rb-add:hover{background:var(--hover);color:var(--brand)}
 .rb-i{display:flex;align-items:center;gap:4px;padding:3px 0;border-top:1px solid var(--line)} .rb-i:first-of-type{border-top:0}
@@ -508,6 +508,14 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .rp-list button:hover,.rp-list button.on{background:var(--hover)} .rp-list small{color:var(--muted);font-size:11.5px}
 .qc-btn{position:absolute;z-index:60;box-shadow:var(--shadow)}
 mark.cqm{background:rgba(245,183,0,.16);color:inherit;border-bottom:2px solid rgba(245,183,0,.7);cursor:pointer;padding:0} mark.cqm.hot{background:rgba(245,183,0,.45)}
+.crail{position:absolute;left:calc(100% + 8px);top:0;width:250px;height:0}
+.rcard{position:absolute;left:0;width:250px;box-sizing:border-box;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer;transition:top .15s,box-shadow .15s}
+.rcard:hover,.rcard.hot{box-shadow:0 4px 16px rgba(0,0,0,.25);border-color:#f5b700} .rcard.draft{cursor:default;border-color:var(--brand);z-index:5}
+.rcard .rh{display:flex;align-items:center;gap:6px;margin-bottom:4px} .rcard .rh small{color:var(--muted);font-size:11px;margin-left:auto}
+.rcard .avatar.sm{width:20px;height:20px;font-size:10px}
+.rcard .rt{white-space:pre-wrap;word-break:break-word;color:var(--ink);max-height:7.5em;overflow:hidden} .rcard .rn{color:var(--brand);font-size:12px;margin-top:4px}
+.rcard .rq{border-left:3px solid #f5b700;padding-left:8px;color:var(--sub);font-size:12px;margin-bottom:6px;max-height:3.2em;overflow:hidden}
+.rcard .cin{min-height:60px;border:1px solid var(--line);border-radius:6px;padding:4px 8px;margin-bottom:6px;font-size:13px}
 .cquote{border-left:3px solid #f5b700;padding:2px 10px;margin:4px 0 6px;color:var(--sub);font-size:13px;cursor:pointer;white-space:pre-wrap;max-height:4.8em;overflow:hidden}
 .cquote.pend{display:flex;gap:8px;align-items:flex-start;cursor:default;margin:0 0 8px 42px} .cquote.pend span{flex:1}
 .qlink{display:inline-block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px;border-radius:4px;font-size:13px;font-weight:500;color:var(--sub);text-decoration:none}
@@ -1909,7 +1917,7 @@ async function loadComments(id){
   box.style.cssText = "";
   box.innerHTML = roots.length ? roots.map(c => commentHTML(c, mine, false).replace('<div class="creps"></div>', `<div class="creps">${reps.filter(r => r.parent === c.id).map(r => commentHTML(r, mine, true)).join("")}<div class="crbox"></div></div>`)).join("")
     : `<p style="color:var(--muted);font-size:13px;margin:0 0 14px">첫 댓글을 남겨 보세요.</p>`;
-  box.querySelectorAll(".ct").forEach(x => { fixLinks(x); markMe(x); markDue(x); }); markQuotes(list);
+  box.querySelectorAll(".ct").forEach(x => { fixLinks(x); markMe(x); markDue(x); }); markQuotes(list); buildRail(list);
   const r = parseHash(); if (r.c) { const el = document.getElementById("c-" + r.c); if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2400); } }
 }
 function wireComments(id){
@@ -2366,17 +2374,17 @@ function xBlockKeys(e){
 /* 📎 참조 시스템: 페이지마다 오른쪽 위에 참고할 페이지 링크 모음 (페이지 데이터 refs: [id]) */
 function refBoxHTML(p){
   const list = (p.refs || []).map(byId).filter(Boolean);
-  return `<aside class="refbox${list.length ? "" : " empty"}" id="refBox"><div class="rb-h"><span>참조 시스템</span><button type="button" class="rb-add" id="refAdd" title="참조할 페이지 넣기">＋</button></div>
+  return `<aside class="refbox${list.length ? "" : " rb-empty"}" id="refBox"><div class="rb-h"><span>참조 시스템</span><button type="button" class="rb-add" id="refAdd" title="참조할 페이지 넣기">＋</button></div>
     ${list.length ? list.map(x => `<div class="rb-i"><a href="#/p/${esc(x.id)}" title="${esc(pathOf(x).map(y => y.title).join(" / "))}">${esc(x.title || "제목 없음")}</a><button type="button" class="rb-x" data-rx="${esc(x.id)}" title="빼기">✕</button></div>`).join("") : `<div class="rb-e">＋를 눌러 참조할 페이지를 넣어요</div>`}</aside>`;
 }
-function placeRefBox(){ const b = $("#refBox"); if (!b) return; const c = b.parentElement, m = main(); b.classList.remove("side", "top");
-  const room = m.getBoundingClientRect().right - c.getBoundingClientRect().right; b.classList.add(room >= 250 ? "side" : "top"); }
+function placeRefBox(){ const b = $("#refBox"); if (!b) return; const c = b.parentElement, m = main(); b.classList.remove("rb-side", "rb-top");
+  const room = m.getBoundingClientRect().right - c.getBoundingClientRect().right; b.classList.add(room >= 250 ? "rb-side" : "rb-top"); }
 addEventListener("resize", () => placeRefBox());
 function wireRefBox(id){
   const b = $("#refBox"); if (!b) return; placeRefBox();
   b.onclick = async e => {
     const x = e.target.closest("[data-rx]"); if (x) { const p = byId(id); await saveRefs(id, (p.refs || []).filter(r => r !== x.dataset.rx)); return; }
-    if (e.target.closest("#refAdd") || (b.classList.contains("empty") && !e.target.closest("a"))) openRefPicker(id);
+    if (e.target.closest("#refAdd") || (b.classList.contains("rb-empty") && !e.target.closest("a"))) openRefPicker(id);
   };
 }
 async function saveRefs(id, list){
@@ -2405,7 +2413,7 @@ function wireQuoteBtn(id){
     const t = s.toString().replace(/\s+/g, " ").trim(); if (!t || t.length > 500) return;
     const rc = r.getBoundingClientRect(), b = document.createElement("button"); b.id = "qcBtn"; b.type = "button"; b.className = "btn sm primary qc-btn"; b.textContent = "💬 댓글";
     b.style.left = Math.min(innerWidth - 90, rc.right - 40) + scrollX + "px"; b.style.top = rc.top - 38 + scrollY + "px";
-    b.onmousedown = e => e.preventDefault(); b.onclick = () => { hide(); startQuote(t); }; document.body.appendChild(b); }, 0));
+    b.onmousedown = e => e.preventDefault(); b.onclick = () => { hide(); const top = rc.top; getSelection().removeAllRanges(); if (!sideQuote(id, t, top)) startQuote(t); }; document.body.appendChild(b); }, 0));
 }
 document.addEventListener("mousedown", e => { if (!e.target.closest("#qcBtn")) { const b = $("#qcBtn"); if (b) b.remove(); } });
 addEventListener("hashchange", () => { const b = $("#qcBtn"); if (b) b.remove(); pendingQuote = ""; });
@@ -2416,10 +2424,49 @@ function startQuote(t){
   q.querySelector("button").onclick = () => { pendingQuote = ""; q.remove(); };
   host.scrollIntoView({ block: "center", behavior: "smooth" }); const cin = $("#cIn"); if (cin) setTimeout(() => { cin.focus(); }, 250);
 }
+/* 구글 문서처럼: 고른 글 옆(오른쪽 여백)에 댓글 쓰기 칸과 인용 댓글 카드 */
+function railHost(){ const c = $("#pDoc") && $("#pDoc").closest(".content"); if (!c) return null; const m = main();
+  const room = m.getBoundingClientRect().right - c.getBoundingClientRect().right; if (room < 280) return null;
+  let r = $("#cRail"); if (!r) { r = document.createElement("div"); r.id = "cRail"; r.className = "crail"; c.appendChild(r); } return { c, r }; }
+function sideQuote(pageId, t, top){
+  const h = railHost(); if (!h) return false; closeDraft(); pendingQuote = t.slice(0, 500);
+  const d = document.createElement("div"); d.id = "cDraft"; d.className = "rcard draft"; d.style.top = Math.max(0, top - h.c.getBoundingClientRect().top) + "px";
+  d.innerHTML = `<div class="rq">“${esc(pendingQuote)}”</div><div class="cin"></div><div class="row"><span style="flex:1"></span><button class="btn subtle sm" data-x>취소</button><button class="btn primary sm" data-cadd>댓글</button></div>`;
+  h.r.appendChild(d); layoutRail();
+  const rb = richBox(d.querySelector(".cin"), { placeholder: "댓글 남기기 (Ctrl+Enter)", onSubmit: () => go(), onCancel: () => closeDraft() });
+  const go = () => addComment(pageId, rb, null, d, () => closeDraft());
+  d.querySelector("[data-cadd]").onclick = go; d.querySelector("[data-x]").onclick = closeDraft; setTimeout(() => rb.el.focus(), 0); return true;
+}
+function closeDraft(){ const d = $("#cDraft"); if (d) d.remove(); pendingQuote = ""; layoutRail(); }
+function buildRail(list){
+  const old = $("#cRail"); if (old) [...old.querySelectorAll(".rcard:not(.draft)")].forEach(x => x.remove());
+  const qs = list.filter(c => c.quote && !c.parent && document.querySelector(`#pDoc mark.cqm[data-cq="${c.id}"]`)); if (!qs.length) { layoutRail(); return; }
+  const h = railHost(); if (!h) { if (old) old.remove(); return; }
+  qs.forEach(c => { const n = list.filter(x => x.parent === c.id).length, k = document.createElement("div"); k.className = "rcard"; k.dataset.rc = c.id;
+    k.innerHTML = `<div class="rh"><span class="avatar sm">${esc(initials(c.by && c.by.name))}</span><b>${esc((c.by && c.by.name) || "")}</b><small>${when(c.at)}</small></div><div class="rt">${esc(String(c.text || "").slice(0, 220))}</div>${n ? `<div class="rn">답글 ${n}</div>` : ""}`;
+    h.r.appendChild(k); });
+  layoutRail();
+}
+function layoutRail(){ /* 카드를 표시한 글 높이에 맞추고, 겹치면 아래로 밀기 */
+  const r = $("#cRail"); if (!r) return; const c = r.parentElement, ct = c.getBoundingClientRect().top, rb = $("#refBox.rb-side");
+  let y = rb ? rb.getBoundingClientRect().bottom - ct + 12 : 0;
+  const cards = [...r.querySelectorAll(".rcard")].map(k => { const m = k.dataset.rc ? document.querySelector(`#pDoc mark.cqm[data-cq="${k.dataset.rc}"]`) : null;
+    return { k, want: m ? m.getBoundingClientRect().top - ct : parseFloat(k.style.top) || 0 }; }).sort((a, b) => a.want - b.want);
+  cards.forEach(({ k, want }) => { const t = Math.max(want, y); k.style.top = t + "px"; y = t + k.offsetHeight + 10; });
+}
+addEventListener("resize", () => { if ($("#cRail")) { if (!railHost()) $("#cRail").remove(); else layoutRail(); } });
+document.addEventListener("click", e => {
+  const k = e.target.closest(".rcard[data-rc]"); if (k) { const el = document.getElementById("c-" + k.dataset.rc); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2000); } }
+});
+document.addEventListener("mouseover", e => { const k = e.target.closest(".rcard[data-rc]"), m = e.target.closest("#pDoc mark.cqm");
+  document.querySelectorAll("#pDoc mark.cqm.hot,.rcard.hot").forEach(x => x.classList.remove("hot"));
+  const id = k ? k.dataset.rc : m ? m.dataset.cq : null; if (!id) return;
+  document.querySelectorAll(`#pDoc mark.cqm[data-cq="${id}"],.rcard[data-rc="${id}"]`).forEach(x => x.classList.add("hot")); });
+
 function markQuotes(list){ /* 본문에서 인용된 글을 찾아 밑줄 (보기 화면만, 저장 안 됨) */
   const d = $("#pDoc"); if (!d) return; d.querySelectorAll("mark.cqm").forEach(m => m.replaceWith(...m.childNodes)); d.normalize();
   list.filter(c => c.quote && !c.parent).forEach(c => {
-    const nodes = [], walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) if (!n.parentElement.closest(".opts,.flow,.gantt,.toc,mark.cqm")) nodes.push(n);
+    const nodes = [], walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) if (!n.parentElement.closest(".opts,.flow,.gantt,.toc")) nodes.push(n);
     let flat = "", map = []; nodes.forEach((tn, k) => { for (let o = 0; o < tn.data.length; o++) if (!/\s/.test(tn.data[o])) { flat += tn.data[o]; map.push([k, o]); } });
     const q = c.quote.replace(/\s+/g, ""), at = q ? flat.indexOf(q) : -1; if (at < 0) return;
     const [sk, so] = map[at], [ek, eo] = map[at + q.length - 1];
@@ -2428,7 +2475,7 @@ function markQuotes(list){ /* 본문에서 인용된 글을 찾아 밑줄 (보�
   });
 }
 document.addEventListener("click", e => {
-  const m = e.target.closest("mark.cqm"); if (m) { const el = document.getElementById("c-" + m.dataset.cq); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2000); } return; }
+  const m = e.target.closest("mark.cqm"); if (m) { const rc = document.querySelector(`.rcard[data-rc="${m.dataset.cq}"]`); if (rc) { rc.classList.add("hot", "flash"); setTimeout(() => rc.classList.remove("flash"), 1500); return; } const el = document.getElementById("c-" + m.dataset.cq); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2000); } return; }
   const q = e.target.closest(".cquote[data-cq]"); if (q) { const t = document.querySelector(`#pDoc mark.cqm[data-cq="${q.dataset.cq}"]`); if (t) { t.scrollIntoView({ block: "center", behavior: "smooth" }); document.querySelectorAll(`#pDoc mark.cqm[data-cq="${q.dataset.cq}"]`).forEach(x => { x.classList.add("hot"); setTimeout(() => x.classList.remove("hot"), 2000); }); } else toast("본문에서 이 글을 찾지 못했어요 (바뀌었을 수 있어요)"); }
 });
 
