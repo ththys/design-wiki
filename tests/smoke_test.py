@@ -53,7 +53,7 @@ with sync_playwright() as p:
     crumbs = pg.inner_text(".crumbs")
     check("하위 페이지·경로·[[링크]]", picker and link_ok and "전투 기획 개요" in crumbs, f"{picker},{link_ok},{crumbs}")
     pg.click(f'#pDoc a.plink'); pg.wait_for_timeout(300)
-    check("링크한 곳 목록", "이 페이지를 링크한 곳" in pg.inner_text("#main") and "보스 A" in pg.inner_text(".blinks:has(h4:text('링크한 곳'))"))
+    check("링크한 곳 목록은 숨김", "이 페이지를 링크한 곳" not in pg.inner_text("#main"))
     check("하위 페이지 목록", "보스 A" in pg.inner_text("#main"))
 
     # 3) 수정 → 기록 → 되돌리기
@@ -651,6 +651,15 @@ with sync_playwright() as p:
     pg.keyboard.press("Enter"); pg.wait_for_timeout(100)
     html = pg.evaluate("sanitize(document.querySelector('#ed').innerHTML)")
     check("페이지 링크: 친 글자로 검색·골라 넣기", "‘전투 기획’" in hd and 'class="plink">전투 기획 개요</a>' in html and "전투 기획</li>" not in html, f"{hd[:80]},{html}")
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 40) // 날짜 고른 뒤 Enter → 줄 안 바뀌고 확인만
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "날짜 엔터"); pg.click("#ed")
+    type_ko(pg, "마감 "); pg.keyboard.type("//"); pg.wait_for_timeout(100); popped = pg.locator(".chippop").count() == 1
+    pg.keyboard.press("Enter"); pg.wait_for_timeout(100); pg.keyboard.type("x")
+    html = pg.evaluate("sanitize(document.querySelector('#ed').innerHTML)")
+    check("// 날짜에서 Enter는 확인만 (줄 안 바뀜)", popped and pg.locator(".chippop").count() == 0 and html.count("<p>") == 1 and "<time" in html and "x" in html, html)
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))

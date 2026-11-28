@@ -1016,6 +1016,11 @@ const dateChip = () => `<time class="date" datetime="${todayISO()}">${fmtDate(to
 const statusChip = () => `<span class="status grey">상태</span>`;
 let popEl = null;
 function closePop(){ if (popEl) { popEl.remove(); popEl = null; } }
+/* 날짜·상태 고르기 창이 열린 채 글 칸에서 Enter → 줄 바꾸지 않고 확인만 */
+document.addEventListener("keydown", e => {
+  if (!popEl || e.isComposing || e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || popEl.contains(e.target) || !e.target.closest || !e.target.closest("[contenteditable=true]")) return;
+  const ok = popEl.querySelector("[data-ok]"); if (!ok) return; e.preventDefault(); e.stopImmediatePropagation(); ok.click();
+}, true);
 document.addEventListener("mousedown", e => { if (popEl && !e.target.closest(".chippop")) closePop(); });
 function placePop(box, el){ const r = el.getBoundingClientRect(); box.style.left = Math.max(8, Math.min(r.left, innerWidth - 262)) + "px"; box.style.top = Math.min(r.bottom + 6, innerHeight - box.offsetHeight - 8) + "px"; }
 function caretAfterChip(c){ /* 글자 상자 바로 뒤 띄어쓰기 다음에 커서 */
@@ -2321,6 +2326,7 @@ function xBlockKeys(e){
   return false;
 }
 
+const SHOW_BACKLINKS = false; /* 페이지 아래 "이 페이지를 링크한 곳" 목록 (다시 보이려면 true) */
 /* ───────── 라우팅 ───────── */
 function parseHash(){ const h = decodeURIComponent(location.hash.replace(/^#\/?/, "")); const [a, b, c] = h.split("/");
   if (a === "p" && b) return c === "edit" ? { v: "edit", id: b } : { v: "page", id: b, c: c === "c" ? h.split("/")[3] : null };
@@ -2595,7 +2601,7 @@ function showPage(id){
     </div>
     <div class="below cwv" style="${cwStyle()}">
       ${kids(id).length ? `<div class="blinks"><h4>하위 페이지</h4>${kids(id).map(x => `<a href="#/p/${esc(x.id)}">${esc(x.title || "제목 없음")}</a>`).join("")}</div>` : ""}
-      ${back.length ? `<div class="blinks"><h4>이 페이지를 링크한 곳 ${back.length}</h4>${back.map(x => `<a href="#/p/${esc(x.id)}">${esc(x.title || "제목 없음")}</a>`).join("")}</div>` : ""}
+      ${SHOW_BACKLINKS && back.length ? `<div class="blinks"><h4>이 페이지를 링크한 곳 ${back.length}</h4>${back.map(x => `<a href="#/p/${esc(x.id)}">${esc(x.title || "제목 없음")}</a>`).join("")}</div>` : ""}
       <div class="comments" id="cmts"><h4>댓글</h4><div id="cmtList" style="color:var(--muted);font-size:13px">불러오는 중…</div><div id="cNewHost"></div></div>
     </div>`;
   const d = $("#pDoc"); fixLinks(d); renderExtras(d, id); wireExtras(d); markMe(d);
