@@ -196,7 +196,11 @@ body.col-rs-drag{user-select:none}
 .doc .lh-1{line-height:1.35} .doc .lh-3{line-height:2.1} .doc .lh-4{line-height:2.6}
 #lhSel{height:30px;font-size:13px;margin-left:4px}
 .doc .in-1{margin-left:28px} .doc .in-2{margin-left:56px} .doc .in-3{margin-left:84px} .doc .in-4{margin-left:112px} .doc .in-5{margin-left:140px} .doc .in-6{margin-left:168px}
-.doc mark{background:rgba(255,214,0,.45);color:inherit;border-radius:2px;padding:0 1px}
+.doc mark{--hlc:rgba(255,214,0,.55);background:linear-gradient(transparent 52%,var(--hlc) 52%);color:inherit;border-radius:0;padding:0 1px}
+.doc mark.hl-g{--hlc:rgba(52,199,89,.5)} .doc mark.hl-p{--hlc:rgba(255,92,138,.45)} .doc mark.hl-b{--hlc:rgba(64,156,255,.45)} .doc mark.hl-o{--hlc:rgba(255,149,0,.5)} .doc mark.hl-v{--hlc:rgba(175,82,222,.45)}
+#edbar .hlb span{display:inline-block;line-height:1.1;padding:0 2px;background:linear-gradient(transparent 50%,var(--hlc) 50%)}
+#edbar .hlb{--hlc:rgba(255,214,0,.8);padding-right:2px} #edbar .hlb.hl-g{--hlc:rgba(52,199,89,.8)} #edbar .hlb.hl-p{--hlc:rgba(255,92,138,.8)} #edbar .hlb.hl-b{--hlc:rgba(64,156,255,.8)} #edbar .hlb.hl-o{--hlc:rgba(255,149,0,.8)} #edbar .hlb.hl-v{--hlc:rgba(175,82,222,.8)}
+#edbar .hlm{padding:0 3px;min-width:0;font-size:10px}
 .ick{display:inline-block;width:15px;height:15px;border:1.5px solid var(--muted);border-radius:3px;vertical-align:-2px;margin:0 2px;cursor:pointer;position:relative;box-sizing:border-box}
 .ick.on{background:var(--brand);border-color:var(--brand)} .ick.on::after{content:"✓";position:absolute;inset:0;color:#fff;font-size:11px;line-height:12px;text-align:center;font-weight:700}
 .status{display:inline-block;font-size:11px;font-weight:700;line-height:18px;padding:0 6px;border-radius:3px;vertical-align:1px;white-space:nowrap;background:#dfe1e6;color:#44546f}
@@ -814,6 +818,7 @@ function sanitize(html){
         const f = doc.createElement("figure"); f.appendChild(m); out.appendChild(f); return;
       }
       const e = doc.createElement(t);
+      if (t === "MARK" && n.classList) { const hc = [...n.classList].find(c => /^hl-[gpbov]$/.test(c)); if (hc) e.className = hc; }
       if (t === "A") {
         const pg = n.getAttribute("data-page"), h = n.getAttribute("href") || "";
         if (pg && /^[\w-]+$/.test(pg)) { e.setAttribute("data-page", pg); e.setAttribute("href", "#/p/" + pg); e.className = "plink"; }
@@ -1090,14 +1095,21 @@ function listToggle(kind){
   else document.execCommand(cmd);
 }
 function setAlign(cls){ const b = nearBlock(); if (!b || !b.matches("p,h1,h2,h3,h4,h5,h6")) return; b.classList.remove("al-c", "al-r"); if (cls) b.classList.add(cls); if (!b.className) b.removeAttribute("class"); }
-function toggleMark(){
+/* 형광펜: 글자 아래 절반만 칠함. 색 = 기본(노랑) / hl-g 초록 / hl-p 분홍 / hl-b 파랑 / hl-o 주황 / hl-v 보라 */
+const HL = [["", "🟨 노랑"], ["hl-g", "🟩 초록"], ["hl-p", "🟥 분홍"], ["hl-b", "🟦 파랑"], ["hl-o", "🟧 주황"], ["hl-v", "🟪 보라"]];
+let hlLast = (() => { try { return localStorage.getItem("wiki-hl") || ""; } catch { return ""; } })();
+function toggleMark(color){
   const s = getSelection(); if (!s.rangeCount) return; const r = s.getRangeAt(0), el = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
-  const m = el.closest("mark"); if (m && ed.contains(m)) { while (m.firstChild) m.before(m.firstChild); m.remove(); return; }
-  if (r.collapsed) return;
+  const setC = (m, c) => { HL.forEach(([k]) => k && m.classList.remove(k)); if (c) m.classList.add(c); if (!m.className) m.removeAttribute("class"); };
+  const m = el.closest("mark"); if (m && ed.contains(m) && !m.classList.contains("cqm")) {
+    const cur = (HL.find(([k]) => k && m.classList.contains(k)) || [""])[0];
+    if (color === undefined || color === null || color === cur) { while (m.firstChild) m.before(m.firstChild); m.remove(); } else setC(m, color); return; }
+  if (color === null) return; if (r.collapsed) return;
   const blk = x => (x.nodeType === 1 ? x : x.parentElement).closest("p,h1,h2,h3,h4,h5,h6,li,td,th,blockquote,pre");
   if (blk(r.startContainer) !== blk(r.endContainer)) { toast("형광펜은 한 줄 안에서만 칠할 수 있어요"); return; }
-  const mk = document.createElement("mark"); mk.appendChild(r.extractContents()); r.insertNode(mk); const r2 = document.createRange(); r2.selectNodeContents(mk); s.removeAllRanges(); s.addRange(r2);
+  const mk = document.createElement("mark"); setC(mk, color || ""); mk.appendChild(r.extractContents()); r.insertNode(mk); const r2 = document.createRange(); r2.selectNodeContents(mk); s.removeAllRanges(); s.addRange(r2);
 }
+function paintHlBtn(){ const b = $("#hlBtn"); if (b) b.className = "t hlb " + (hlLast || "hl-y"); }
 function inlineCode(){
   const s = getSelection(); if (!s.rangeCount) return;
   if (!s.isCollapsed) { const t = s.toString(); document.execCommand("insertHTML", false, `<code>${esc(t)}</code>\u200b`); return; }
@@ -2778,7 +2790,7 @@ function openEditor(p, isNew){
     <div class="edbar" id="edbar">
       <select id="blk" title="글 모양"><option value="p">본문</option><option value="h1">제목 1</option><option value="h2">제목 2</option><option value="h3">제목 3</option><option value="h4">제목 4</option><option value="h5">제목 5</option><option value="h6">제목 6</option></select><select id="lhSel" title="행간 (줄 사이 간격)"><option value="">행간 보통</option><option value="lh-1">행간 좁게</option><option value="lh-3">행간 넓게</option><option value="lh-4">행간 아주 넓게</option></select>
       <span class="sep"></span>
-      <button class="t" data-cmd="bold" title="굵게 (Ctrl+B)"><b>B</b></button><button class="t" data-cmd="italic" title="기울임 (Ctrl+I)"><i>I</i></button><button class="t" data-cmd="underline" title="밑줄 (Ctrl+U)"><u>U</u></button><button class="t" data-cmd="strikeThrough" title="취소선 (Ctrl+Shift+S)"><s>S</s></button><button class="t" data-act="code" title="코드 (Ctrl+Shift+M)">&lt;/&gt;</button>
+      <button class="t" data-cmd="bold" title="굵게 (Ctrl+B)"><b>B</b></button><button class="t" data-cmd="italic" title="기울임 (Ctrl+I)"><i>I</i></button><button class="t" data-cmd="underline" title="밑줄 (Ctrl+U)"><u>U</u></button><button class="t" data-cmd="strikeThrough" title="취소선 (Ctrl+Shift+S)"><s>S</s></button><button class="t" data-act="code" title="코드 (Ctrl+Shift+M)">&lt;/&gt;</button><button class="t hlb hl-y" id="hlBtn" data-act="hl" title="형광펜 (Ctrl+Alt+Y) · 칠한 곳에서 누르면 지우기"><span>가</span></button><button class="t hlm" data-act="hlm" title="형광펜 색 고르기">▾</button>
       <span class="sep"></span>
       <button class="t" data-cmd="insertUnorderedList" title="글머리 목록 (Ctrl+Shift+8)">• 목록</button><button class="t" data-cmd="insertOrderedList" title="번호 목록 (Ctrl+Shift+7)">1. 목록</button><button class="t" data-act="check" title="할 일 ([] )">☑ 할 일</button>
       <span class="sep"></span>
@@ -2833,7 +2845,7 @@ function insertBlock(el, select){
   const s = getSelection(); s.removeAllRanges(); s.addRange(r); saveSel();
 }
 function wireEditor(id, isNew){
-  const bar = $("#edbar"), blk = $("#blk");
+  const bar = $("#edbar"), blk = $("#blk"); paintHlBtn();
   document.addEventListener("selectionchange", onSel);
   function onSel(){ if (!ed || !document.body.contains(ed)) { document.removeEventListener("selectionchange", onSel); return; } saveSel(); syncBar(); placeTblBar(); }
   const lhSel = $("#lhSel");
@@ -2851,6 +2863,8 @@ function wireEditor(id, isNew){
   });
   function act(a, btn){
     if (a === "code") inlineCode();
+    else if (a === "hl") { toggleMark(hlLast); syncBar(); }
+    else if (a === "hlm") { saveSel(); showMenu([{ head: "형광펜 색" }, ...HL.map(([k, l]) => ({ label: l, run: () => { hlLast = k; try { localStorage.setItem("wiki-hl", k); } catch {} paintHlBtn(); restoreSel(); snapNow(); toggleMark(k); ed.focus(); } })), "-", { label: "형광펜 지우기", run: () => { restoreSel(); snapNow(); toggleMark(null); ed.focus(); } }], btn); }
     else if (a === "keys") showKeys();
     else if (a === "more") { const rect = btn;
       showMenu([{ head: "더 넣기 (/ 메뉴에도 있어요)" }, ...[["접기", "expand"], ["상태", "status"], ["날짜", "date"], ["결정", "decision"], ["목차", "toc"], ["2단 레이아웃", "layout2"], ["3단 레이아웃", "layout3"], ["페이지 불러오기", "include"], ["플로우차트", "flow"], ["간트 차트", "gantt"], ["옵션 패널", "opts"], ["나란히 놓기", "side"], ["이모지", "emoji"]]
@@ -2880,7 +2894,7 @@ function wireEditor(id, isNew){
     const run = f => { e.preventDefault(); snapNow(); f(); syncBar(); return true; };
     if (A && !S) {
       const dm = /^Digit([0-6])$/.exec(c); if (dm) return run(() => setBlock(dm[1] === "0" ? "p" : "h" + dm[1]));
-      if (c === "KeyY") return run(toggleMark);
+      if (c === "KeyY") return run(() => toggleMark(hlLast));
       if (c === "KeyE") return run(() => setAlign("al-c"));
       if (c === "KeyT") return run(() => setAlign("al-r"));
       const dir = { ArrowUp: "above", ArrowDown: "below", ArrowRight: "after", ArrowLeft: "before" }[c];

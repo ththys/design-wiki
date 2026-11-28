@@ -678,6 +678,19 @@ with sync_playwright() as p:
     q = pg.locator("#cmtList .cquote", has_text="본문").count() == 1 and pg.locator("#pDoc mark.cqm").count() >= 1 and pg.locator("#cQuote").count() == 0
     saved = pg.evaluate("JSON.parse(localStorage.getItem('wiki-v1')).pages.find(p => p.id === 'cm1').html")
     check("본문 글 골라서 댓글: 💬 단추·인용 붙음·본문 밑줄(저장은 안 됨)", btn and pend and q and "cqm" not in saved, f"{btn},{pend},{q},{saved}")
+
+    # 42) 형광펜: 색 고르기·아래 절반·저장·같은 색 다시 누르면 지우기
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "형광펜"); pg.click("#ed")
+    pg.evaluate("(() => { const e = document.querySelector('#ed'); e.innerHTML = '<p>Micro RGB TV</p>'; const r = document.createRange(); r.setStart(e.firstChild.firstChild, 0); r.setEnd(e.firstChild.firstChild, 5); getSelection().removeAllRanges(); getSelection().addRange(r); saveSel(); })()")
+    pg.click('#edbar [data-act="hlm"]'); pg.locator(".menu button", has_text="초록").click(); pg.wait_for_timeout(80)
+    h1 = pg.evaluate("sanitize(document.querySelector('#ed').innerHTML)")
+    half = pg.evaluate("getComputedStyle(document.querySelector('#ed mark')).backgroundImage.includes('gradient')")
+    btnG = "hl-g" in pg.get_attribute("#hlBtn", "class")
+    pg.click("#hlBtn"); pg.wait_for_timeout(80); h2 = pg.evaluate("sanitize(document.querySelector('#ed').innerHTML)")
+    check("형광펜 색(초록)·아래 절반·같은 색 다시 누르면 지우기", h1 == '<p><mark class="hl-g">Micro</mark> RGB TV</p>' and half and btnG and h2 == "<p>Micro RGB TV</p>", f"{h1},{half},{btnG},{h2}")
+    pg.evaluate("localStorage.removeItem('wiki-hl')")
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
