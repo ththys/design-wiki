@@ -444,11 +444,11 @@ with sync_playwright() as p:
 
     # 25) 오른쪽 위 바로가기 링크
     pg.goto(URL + "#/p/cm1"); pg.wait_for_timeout(300)
-    pg.click("#pMore"); pg.locator(".menu button", has_text="바로가기에 넣기").click(); pg.wait_for_timeout(200)
+    pg.click("#pFav"); pg.wait_for_timeout(200)
     pg.goto(URL + "#/"); pg.wait_for_timeout(200); has = pg.locator("#qlinks .qlink", has_text="댓글 시험").count() == 1
     pg.click("#qlinks .qlink"); pg.wait_for_timeout(300); went = pg.evaluate("location.hash") == "#/p/cm1" and pg.locator("#qlinks .qlink.on").count() == 1
     pg.reload(); pg.wait_for_timeout(300); kept = pg.locator("#qlinks .qlink").count() == 1
-    pg.click("#qlinks .qlink", button="right"); pg.locator(".menu button", has_text="바로가기에서 빼기").click(); pg.wait_for_timeout(200)
+    pg.click("#qlinks .qlink", button="right"); pg.locator(".menu button", has_text="즐겨찾기에서 빼기").click(); pg.wait_for_timeout(200)
     gone = pg.locator("#qlinks .qlink").count() == 0
     check("오른쪽 위 바로가기: 페이지 메뉴로 넣기·눌러서 이동·새로고침해도 유지·우클릭으로 빼기", has and went and kept and gone, f"{has},{went},{kept},{gone}")
 
@@ -662,6 +662,22 @@ with sync_playwright() as p:
     check("// 날짜에서 Enter는 확인만 (줄 안 바뀜)", popped and pg.locator(".chippop").count() == 0 and html.count("<p>") == 1 and "<time" in html and "x" in html, html)
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 41) 참조 시스템 상자·본문 골라 댓글
+    pg.goto(URL + "#/p/cm1"); pg.wait_for_timeout(300)
+    empty = pg.locator("#refBox.empty").count() == 1
+    pg.click("#refAdd"); pg.wait_for_timeout(100); type_ko(pg, "전투"); pg.wait_for_timeout(100); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
+    added = pg.locator("#refBox .rb-i a").count() == 1
+    pg.reload(); pg.wait_for_timeout(400); kept = pg.locator("#refBox .rb-i a").count() == 1
+    pg.locator("#refBox .rb-i").hover(); pg.click("#refBox [data-rx]"); pg.wait_for_timeout(200); gone = pg.locator("#refBox .rb-i").count() == 0
+    check("참조 시스템: 넣기·새로고침 유지·빼기", empty and added and kept and gone, f"{empty},{added},{kept},{gone}")
+    pg.evaluate("(() => { const p = document.querySelector('#pDoc p'); const r = document.createRange(); r.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(r); })()")
+    pg.dispatch_event("#pDoc", "mouseup"); pg.wait_for_timeout(100); btn = pg.locator("#qcBtn").count() == 1
+    pg.click("#qcBtn"); pg.wait_for_timeout(300); pend = pg.locator("#cQuote", has_text="본문").count() == 1
+    pg.click("#cIn"); type_ko(pg, "여기 확인"); pg.keyboard.press("Control+Enter"); pg.wait_for_timeout(400)
+    q = pg.locator("#cmtList .cquote", has_text="본문").count() == 1 and pg.locator("#pDoc mark.cqm").count() >= 1 and pg.locator("#cQuote").count() == 0
+    saved = pg.evaluate("JSON.parse(localStorage.getItem('wiki-v1')).pages.find(p => p.id === 'cm1').html")
+    check("본문 글 골라서 댓글: 💬 단추·인용 붙음·본문 밑줄(저장은 안 됨)", btn and pend and q and "cqm" not in saved, f"{btn},{pend},{q},{saved}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

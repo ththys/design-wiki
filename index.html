@@ -486,6 +486,26 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 
 /* ── 오른쪽 위 바로가기 ── */
 .qlinks{display:flex;align-items:center;gap:2px;max-width:46vw;overflow:hidden}
+.qstar{color:#f5b700;font-size:13px;margin-right:2px}
+.favb{font-size:17px;color:var(--muted)} .favb.on{color:#f5b700}
+.content.cwv{position:relative}
+.refbox{width:220px;border:1px solid var(--line);border-radius:8px;background:var(--side);padding:8px 10px 8px 12px;font-size:13px;z-index:2}
+.refbox.side{position:absolute;left:calc(100% + 8px);top:22px}
+.refbox.top{float:right;margin:14px 0 10px 18px}
+.refbox.empty{opacity:.45;border-style:dashed;cursor:pointer} .refbox.empty:hover{opacity:1}
+.rb-h{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:12px;color:var(--sub);margin-bottom:4px}
+.rb-add{border:0;background:none;color:var(--sub);font-size:16px;cursor:pointer;padding:0 4px;border-radius:4px} .rb-add:hover{background:var(--hover);color:var(--brand)}
+.rb-i{display:flex;align-items:center;gap:4px;padding:3px 0;border-top:1px solid var(--line)} .rb-i:first-of-type{border-top:0}
+.rb-i a{flex:1;min-width:0;color:var(--brand);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rb-i a:hover{text-decoration:underline}
+.rb-x{border:0;background:none;color:var(--muted);cursor:pointer;opacity:0;font-size:11px} .rb-i:hover .rb-x{opacity:1} .rb-x:hover{color:#e5484d}
+.rb-e{color:var(--muted);font-size:12px}
+.rp-list{display:flex;flex-direction:column;gap:2px;margin-top:8px;max-height:50vh;overflow:auto}
+.rp-list button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;background:none;color:var(--ink);padding:7px 10px;border-radius:6px;cursor:pointer}
+.rp-list button:hover,.rp-list button.on{background:var(--hover)} .rp-list small{color:var(--muted);font-size:11.5px}
+.qc-btn{position:absolute;z-index:60;box-shadow:var(--shadow)}
+mark.cqm{background:rgba(245,183,0,.16);color:inherit;border-bottom:2px solid rgba(245,183,0,.7);cursor:pointer;padding:0} mark.cqm.hot{background:rgba(245,183,0,.45)}
+.cquote{border-left:3px solid #f5b700;padding:2px 10px;margin:4px 0 6px;color:var(--sub);font-size:13px;cursor:pointer;white-space:pre-wrap;max-height:4.8em;overflow:hidden}
+.cquote.pend{display:flex;gap:8px;align-items:flex-start;cursor:default;margin:0 0 8px 42px} .cquote.pend span{flex:1}
 .qlink{display:inline-block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 10px;border-radius:4px;font-size:13px;font-weight:500;color:var(--sub);text-decoration:none}
 .qlink:hover{background:var(--hover);color:var(--ink)} .qlink.on{background:var(--sel);color:var(--brand)}
 @media (max-width:900px){.qlinks{display:none}}
@@ -1724,7 +1744,7 @@ function makeSortable(tbl){
     sortTable(tbl, ci, next); if (next) tbl.dataset.sorted = "1"; else delete tbl.dataset.sorted; });
 }
 function unsortClone(root){ /* 저장할 때는 보기 정렬을 되돌린 원래 순서로 */
-  const c = root.cloneNode(true); c.querySelectorAll("table[data-sorted]").forEach(t => sortTable(t, 0, 0)); return c;
+  const c = root.cloneNode(true); c.querySelectorAll("mark.cqm").forEach(m => m.replaceWith(...m.childNodes)); c.querySelectorAll("table[data-sorted]").forEach(t => sortTable(t, 0, 0)); return c;
 }
 
 /* ───────── 글 입력 공용 (페이지 편집기·댓글 상자) ───────── */
@@ -1852,7 +1872,7 @@ function commentHTML(c, mine, isReply){
   const own = !mine || (c.by && String(c.by.email || "").toLowerCase() === mine);
   return `<div class="cmt${isReply ? " rep" : ""}" id="c-${esc(c.id)}" data-cid="${esc(c.id)}"><span class="avatar">${esc(initials(c.by && c.by.name))}</span><div class="cb">
     <div class="cm"><b>${esc((c.by && c.by.name) || "")}</b>${when(c.at)}${c.editedAt ? ` <span title="${esc(new Date(c.editedAt).toLocaleString("ko-KR"))}">· 수정됨</span>` : ""}</div>
-    <div class="ct doc">${commentBody(c)}</div>
+    ${c.quote && !isReply ? `<div class="cquote" data-cq="${esc(c.id)}" title="본문에서 보기">“${esc(String(c.quote).slice(0, 500))}”</div>` : ""}<div class="ct doc">${commentBody(c)}</div>
     <div class="cacts">${chips}<button type="button" class="ca" data-cre title="반응">😊+</button>${isReply ? "" : `<button type="button" class="ca" data-crep>답글</button>`}
       ${own ? `<button type="button" class="ca" data-cedit>편집</button>` : ""}<button type="button" class="ca" data-clink>링크</button>${own ? `<button type="button" class="ca del" data-cdel>삭제</button>` : ""}</div>
     ${isReply ? "" : `<div class="creps"></div>`}</div></div>`;
@@ -1877,7 +1897,7 @@ async function loadComments(id){
   box.style.cssText = "";
   box.innerHTML = roots.length ? roots.map(c => commentHTML(c, mine, false).replace('<div class="creps"></div>', `<div class="creps">${reps.filter(r => r.parent === c.id).map(r => commentHTML(r, mine, true)).join("")}<div class="crbox"></div></div>`)).join("")
     : `<p style="color:var(--muted);font-size:13px;margin:0 0 14px">첫 댓글을 남겨 보세요.</p>`;
-  box.querySelectorAll(".ct").forEach(x => { fixLinks(x); markMe(x); markDue(x); });
+  box.querySelectorAll(".ct").forEach(x => { fixLinks(x); markMe(x); markDue(x); }); markQuotes(list);
   const r = parseHash(); if (r.c) { const el = document.getElementById("c-" + r.c); if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2400); } }
 }
 function wireComments(id){
@@ -1912,13 +1932,13 @@ function wireComments(id){
 async function addComment(pageId, rb, parent, host, onDone){
   if (rb.empty()) return; const html = rb.html(), text = plainOf(html).slice(0, 5000), btn = host.querySelector("[data-cadd]"); if (btn) btn.disabled = true;
   try {
-    const c = { pageId, html, text, at: Date.now(), by: me() }; if (parent) c.parent = parent;
+    const c = { pageId, html, text, at: Date.now(), by: me() }; if (parent) c.parent = parent; else if (pendingQuote) c.quote = pendingQuote;
     const cid = await store.addComment(c);
     const ments = mentionsOf(html); notify("mc", ments, pageId, cid, text);
     if (parent) { const pc = lastComments.find(x => x.id === parent); if (pc && pc.by && !ments.includes(String(pc.by.email).toLowerCase())) notify("rp", [pc.by.email], pageId, cid, text); }
     const pg = byId(pageId), author = pg && pg.createdBy && String(pg.createdBy.email || "").toLowerCase();
     if (author && !ments.includes(author) && !(parent && (lastComments.find(x => x.id === parent) || {}).by?.email?.toLowerCase() === author)) notify("cm", [author], pageId, cid, text);
-    if (parent) host.innerHTML = ""; else rb.clear();
+    if (parent) host.innerHTML = ""; else { rb.clear(); pendingQuote = ""; const cq = $("#cQuote"); if (cq) cq.remove(); }
     await loadComments(pageId); if (onDone) onDone();
   } catch (ex) { toast(errMsg(ex)); }
   if (btn && btn.isConnected) btn.disabled = false;
@@ -2009,23 +2029,28 @@ function listKeys(e){
 }
 
 /* ───────── 오른쪽 위 바로가기 (관리자가 고른 페이지 링크) ───────── */
-let quickLinks = (() => { try { return JSON.parse(localStorage.getItem("wiki-qlinks") || "[]"); } catch { return []; } })();
-const canSetQL = () => mode !== "cloud" || isAdmin;
+/* ★ 즐겨찾기 — 사람마다 따로 (클라우드: wiki_favs/{내 uid}, 이 브라우저에도 같이 기억) */
+const favKey = () => "wiki-favs" + (mode === "cloud" && auth && auth.currentUser ? ":" + auth.currentUser.uid : "");
+let quickLinks = (() => { try { return JSON.parse(localStorage.getItem("wiki-favs") || localStorage.getItem("wiki-qlinks") || "[]"); } catch { return []; } })();
+const canSetQL = () => true;
+const isFav = id => quickLinks.includes(id);
 async function setQLinks(list){
-  list = [...new Set(list)].slice(0, 6);
-  if (mode === "cloud") { try { await fs.collection("wiki_meta").doc("settings").set({ quickLinks: list, at: Date.now(), by: me().email }, { merge: true }); } catch (ex) { toast(errMsg(ex)); return; } }
-  else localStorage.setItem("wiki-qlinks", JSON.stringify(list));
-  quickLinks = list; paintQLinks();
+  list = [...new Set(list)].slice(0, 12); quickLinks = list; paintQLinks(); paintFavBtn();
+  try { localStorage.setItem(favKey(), JSON.stringify(list)); } catch {}
+  if (mode === "cloud" && auth && auth.currentUser) { try { await fs.collection("wiki_favs").doc(auth.currentUser.uid).set({ ids: list, at: Date.now() }); } catch (ex) { toast("즐겨찾기는 이 브라우저에만 저장됐어요 (Firebase 규칙에 wiki_favs 추가 필요)"); } }
 }
-function watchQLinks(){ if (mode !== "cloud") return; quickLinks = [];
-  fs.collection("wiki_meta").doc("settings").onSnapshot(d => { quickLinks = (d.exists && Array.isArray(d.data().quickLinks)) ? d.data().quickLinks : []; paintQLinks(); }, () => {}); }
+function watchQLinks(){ if (mode !== "cloud" || !auth || !auth.currentUser) return;
+  try { quickLinks = JSON.parse(localStorage.getItem(favKey()) || "[]"); } catch { quickLinks = []; } paintQLinks();
+  fs.collection("wiki_favs").doc(auth.currentUser.uid).onSnapshot(d => { if (d.exists && Array.isArray(d.data().ids)) { quickLinks = d.data().ids; try { localStorage.setItem(favKey(), JSON.stringify(quickLinks)); } catch {} paintQLinks(); paintFavBtn(); } }, () => {}); }
 function paintQLinks(){
-  const box = $("#qlinks"); if (!box) return; const cur = parseHash().id;
-  box.innerHTML = quickLinks.map(id => byId(id)).filter(Boolean).map(p => `<a class="qlink${p.id === cur ? " on" : ""}" href="#/p/${esc(p.id)}" data-ql="${esc(p.id)}" title="${esc(p.title || "제목 없음")}${canSetQL() ? " · 우클릭: 순서·빼기" : ""}">${esc(p.title || "제목 없음")}</a>`).join("");
+  const box = $("#qlinks"); if (!box) return; const cur = parseHash().id, list = quickLinks.map(id => byId(id)).filter(Boolean);
+  box.innerHTML = (list.length ? `<span class="qstar" title="즐겨찾기">★</span>` : "") + list.map(p => `<a class="qlink${p.id === cur ? " on" : ""}" href="#/p/${esc(p.id)}" data-ql="${esc(p.id)}" title="${esc(p.title || "제목 없음")} · 우클릭: 순서·빼기">${esc(p.title || "제목 없음")}</a>`).join("");
 }
-document.addEventListener("contextmenu", e => { const a = e.target.closest("[data-ql]"); if (!a || !canSetQL()) return; e.preventDefault(); const id = a.dataset.ql, i = quickLinks.indexOf(id);
+function paintFavBtn(){ const b = $("#pFav"); if (!b) return; const on = isFav(b.dataset.id); b.textContent = on ? "★" : "☆"; b.classList.toggle("on", on); b.title = on ? "즐겨찾기에서 빼기" : "즐겨찾기에 넣기 (오른쪽 위에 보여요)"; }
+function toggleFav(id){ setQLinks(isFav(id) ? quickLinks.filter(x => x !== id) : [...quickLinks, id]); toast(isFav(id) ? "즐겨찾기에 넣었어요" : "즐겨찾기에서 뺐어요"); }
+document.addEventListener("contextmenu", e => { const a = e.target.closest("[data-ql]"); if (!a) return; e.preventDefault(); const id = a.dataset.ql, i = quickLinks.indexOf(id);
   const mv = d => { const l = [...quickLinks]; const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; setQLinks(l); };
-  showMenu([{ head: "바로가기" }, { label: "새 탭으로 열기", run: () => window.open(location.pathname + location.search + "#/p/" + id, "_blank") }, { label: "← 앞으로", run: () => mv(-1) }, { label: "뒤로 →", run: () => mv(1) }, "-", { label: "바로가기에서 빼기", danger: true, run: () => setQLinks(quickLinks.filter(x => x !== id)) }], null, e.clientX, e.clientY); });
+  showMenu([{ head: "즐겨찾기" }, { label: "새 탭으로 열기", run: () => window.open(location.pathname + location.search + "#/p/" + id, "_blank") }, { label: "← 앞으로", run: () => mv(-1) }, { label: "뒤로 →", run: () => mv(1) }, "-", { label: "즐겨찾기에서 빼기", danger: true, run: () => setQLinks(quickLinks.filter(x => x !== id)) }], null, e.clientX, e.clientY); });
 window.addEventListener("hashchange", () => paintQLinks());
 
 /* ───────── 옵션 패널 (설정 창 예시) div.opts[data-opts] ───────── */
@@ -2326,6 +2351,75 @@ function xBlockKeys(e){
   return false;
 }
 
+/* 📎 참조 시스템: 페이지마다 오른쪽 위에 참고할 페이지 링크 모음 (페이지 데이터 refs: [id]) */
+function refBoxHTML(p){
+  const list = (p.refs || []).map(byId).filter(Boolean);
+  return `<aside class="refbox${list.length ? "" : " empty"}" id="refBox"><div class="rb-h"><span>참조 시스템</span><button type="button" class="rb-add" id="refAdd" title="참조할 페이지 넣기">＋</button></div>
+    ${list.length ? list.map(x => `<div class="rb-i"><a href="#/p/${esc(x.id)}" title="${esc(pathOf(x).map(y => y.title).join(" / "))}">${esc(x.title || "제목 없음")}</a><button type="button" class="rb-x" data-rx="${esc(x.id)}" title="빼기">✕</button></div>`).join("") : `<div class="rb-e">＋를 눌러 참조할 페이지를 넣어요</div>`}</aside>`;
+}
+function placeRefBox(){ const b = $("#refBox"); if (!b) return; const c = b.parentElement, m = main(); b.classList.remove("side", "top");
+  const room = m.getBoundingClientRect().right - c.getBoundingClientRect().right; b.classList.add(room >= 250 ? "side" : "top"); }
+addEventListener("resize", () => placeRefBox());
+function wireRefBox(id){
+  const b = $("#refBox"); if (!b) return; placeRefBox();
+  b.onclick = async e => {
+    const x = e.target.closest("[data-rx]"); if (x) { const p = byId(id); await saveRefs(id, (p.refs || []).filter(r => r !== x.dataset.rx)); return; }
+    if (e.target.closest("#refAdd") || (b.classList.contains("empty") && !e.target.closest("a"))) openRefPicker(id);
+  };
+}
+async function saveRefs(id, list){
+  const p = byId(id); if (!p) return; const old = p.refs || []; p.refs = [...new Set(list)].slice(0, 30);
+  const re = () => { const b = $("#refBox"); if (b && parseHash().id === id) { b.outerHTML = refBoxHTML(p); wireRefBox(id); } }; re();
+  try { await store.savePage(id, { refs: p.refs }); } catch (ex) { p.refs = old; re(); toast(errMsg(ex)); }
+}
+function openRefPicker(id){
+  const p = byId(id); modal(`<h2>참조 시스템에 넣기</h2><input id="rpQ" placeholder="페이지 제목으로 찾기" autocomplete="off" style="width:100%"><div id="rpL" class="rp-list"></div><div class="row" style="margin-top:10px"><span style="flex:1"></span><button class="btn subtle" data-close>닫기</button></div>`);
+  const q = $("#rpQ"), L = $("#rpL"); let items = [];
+  const paint = () => { const v = q.value.trim(), has = new Set([id, ...(p.refs || [])]);
+    items = (v ? (searchPages(v).length ? searchPages(v) : pages.filter(x => koMatch(x.title, v))) : [...pages].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))).filter(x => !has.has(x.id)).slice(0, 12);
+    L.innerHTML = items.length ? items.map((x, k) => `<button type="button" data-k="${k}"${k ? "" : ' class="on"'}><b>${esc(x.title || "제목 없음")}</b><small>${esc(pathOf(x).slice(0, -1).map(y => y.title).join(" / ") || SPACE)}</small></button>`).join("") : `<div class="pnone">맞는 페이지가 없어요</div>`; };
+  const pick = k => { const x = items[k]; if (!x) return; closeModal(); saveRefs(id, [...(p.refs || []), x.id]); };
+  q.oninput = paint; q.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); pick(0); } };
+  L.onclick = e => { const b = e.target.closest("[data-k]"); if (b) pick(+b.dataset.k); };
+  paint(); setTimeout(() => q.focus(), 0);
+}
+/* 💬 본문 글을 골라서 댓글 달기: 고른 글이 댓글 위에 인용으로 붙고, 본문에는 밑줄 표시 */
+let pendingQuote = "";
+function wireQuoteBtn(id){
+  const d = $("#pDoc"); if (!d) return;
+  const hide = () => { const b = $("#qcBtn"); if (b) b.remove(); };
+  d.addEventListener("mouseup", () => setTimeout(() => {
+    hide(); const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return; const r = s.getRangeAt(0); if (!d.contains(r.commonAncestorContainer)) return;
+    const t = s.toString().replace(/\s+/g, " ").trim(); if (!t || t.length > 500) return;
+    const rc = r.getBoundingClientRect(), b = document.createElement("button"); b.id = "qcBtn"; b.type = "button"; b.className = "btn sm primary qc-btn"; b.textContent = "💬 댓글";
+    b.style.left = Math.min(innerWidth - 90, rc.right - 40) + scrollX + "px"; b.style.top = rc.top - 38 + scrollY + "px";
+    b.onmousedown = e => e.preventDefault(); b.onclick = () => { hide(); startQuote(t); }; document.body.appendChild(b); }, 0));
+}
+document.addEventListener("mousedown", e => { if (!e.target.closest("#qcBtn")) { const b = $("#qcBtn"); if (b) b.remove(); } });
+addEventListener("hashchange", () => { const b = $("#qcBtn"); if (b) b.remove(); pendingQuote = ""; });
+function startQuote(t){
+  pendingQuote = t.slice(0, 500); const host = $("#cNewHost"); if (!host) return; let q = $("#cQuote");
+  if (!q) { q = document.createElement("div"); q.id = "cQuote"; q.className = "cquote pend"; host.before(q); }
+  q.innerHTML = `<span>“${esc(pendingQuote)}”</span><button type="button" class="ibtn" title="인용 빼기">✕</button>`;
+  q.querySelector("button").onclick = () => { pendingQuote = ""; q.remove(); };
+  host.scrollIntoView({ block: "center", behavior: "smooth" }); const cin = $("#cIn"); if (cin) setTimeout(() => { cin.focus(); }, 250);
+}
+function markQuotes(list){ /* 본문에서 인용된 글을 찾아 밑줄 (보기 화면만, 저장 안 됨) */
+  const d = $("#pDoc"); if (!d) return; d.querySelectorAll("mark.cqm").forEach(m => m.replaceWith(...m.childNodes)); d.normalize();
+  list.filter(c => c.quote && !c.parent).forEach(c => {
+    const nodes = [], walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) if (!n.parentElement.closest(".opts,.flow,.gantt,.toc,mark.cqm")) nodes.push(n);
+    let flat = "", map = []; nodes.forEach((tn, k) => { for (let o = 0; o < tn.data.length; o++) if (!/\s/.test(tn.data[o])) { flat += tn.data[o]; map.push([k, o]); } });
+    const q = c.quote.replace(/\s+/g, ""), at = q ? flat.indexOf(q) : -1; if (at < 0) return;
+    const [sk, so] = map[at], [ek, eo] = map[at + q.length - 1];
+    for (let k = ek; k >= sk; k--) { const tn = nodes[k], a = k === sk ? so : 0, b = k === ek ? eo + 1 : tn.data.length; if (b <= a) continue;
+      const r = document.createRange(); r.setStart(tn, a); r.setEnd(tn, b); const m = document.createElement("mark"); m.className = "cqm"; m.dataset.cq = c.id; m.title = "댓글 보기"; try { r.surroundContents(m); } catch {} }
+  });
+}
+document.addEventListener("click", e => {
+  const m = e.target.closest("mark.cqm"); if (m) { const el = document.getElementById("c-" + m.dataset.cq); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2000); } return; }
+  const q = e.target.closest(".cquote[data-cq]"); if (q) { const t = document.querySelector(`#pDoc mark.cqm[data-cq="${q.dataset.cq}"]`); if (t) { t.scrollIntoView({ block: "center", behavior: "smooth" }); document.querySelectorAll(`#pDoc mark.cqm[data-cq="${q.dataset.cq}"]`).forEach(x => { x.classList.add("hot"); setTimeout(() => x.classList.remove("hot"), 2000); }); } else toast("본문에서 이 글을 찾지 못했어요 (바뀌었을 수 있어요)"); }
+});
+
 const SHOW_BACKLINKS = false; /* 페이지 아래 "이 페이지를 링크한 곳" 목록 (다시 보이려면 true) */
 /* ───────── 라우팅 ───────── */
 function parseHash(){ const h = decodeURIComponent(location.hash.replace(/^#\/?/, "")); const [a, b, c] = h.split("/");
@@ -2591,9 +2685,9 @@ function showPage(id){
   document.title = (p.title || "제목 없음") + " · " + SPACE;
   const back = pages.filter(x => x.id !== id && (x.links || []).includes(id));
   main().innerHTML = `<div class="pagehd">${crumbsHTML(p)}<div class="pactions">${widthBtn()}
-      <button class="btn sm subtle" id="pMap" title="이 페이지와 연결된 페이지들을 그림으로 보기">🕸 연결</button><button class="btn sm" id="pEdit" title="편집 (E)">✎ 편집</button>
+      <button class="ibtn favb" id="pFav" data-id="${esc(id)}">☆</button><button class="btn sm subtle" id="pMap" title="이 페이지와 연결된 페이지들을 그림으로 보기">🕸 연결</button><button class="btn sm" id="pEdit" title="편집 (E)">✎ 편집</button>
       <button class="ibtn" id="pMore" title="더 보기">⋯</button></div></div>
-    <div class="content cwv" style="${cwStyle()}">
+    <div class="content cwv" style="${cwStyle()}">${refBoxHTML(p)}
       <h1 class="ptitle">${esc(p.title || "제목 없음")}</h1>
       <div class="byline"><span class="avatar">${esc(initials(p.updatedBy && p.updatedBy.name))}</span>
         <span>${esc((p.createdBy && p.createdBy.name) || "")}님이 만듦 · 마지막 수정 ${esc((p.updatedBy && p.updatedBy.name) || "")} ${when(p.updatedAt)}${p.version ? ` · 버전 ${p.version}` : ""}</span></div>
@@ -2613,13 +2707,14 @@ function showPage(id){
     try { await store.savePage(id, { html, text: plainOf(html).slice(0, 20000) }); } catch (ex) { li.classList.toggle("done"); markDue(li); toast(errMsg(ex)); }
   });
   $("#pEdit").onclick = () => location.hash = "#/p/" + id + "/edit"; $("#pMap").onclick = () => openLinkMap(id);
+  $("#pFav").onclick = () => toggleFav(id); paintFavBtn(); wireRefBox(id); wireQuoteBtn(id);
   $("#pMore").onclick = e => showMenu([
     { label: "수정 기록", run: () => showHistory(id) },
     { label: "본문 너비 바꾸기 (보통 → 넓게 → 더 넓게 → 전체)", run: cycleWidth },
     { label: "하위 페이지 만들기", run: () => { open.add(id); saveOpen(); goTo("#/new/" + id); } },
     { label: "복제", run: () => duplicatePage(id) },
     { label: "링크 복사", run: () => copyLink(id) },
-    ...(canSetQL() ? [quickLinks.includes(id) ? { label: "↗ 오른쪽 위 바로가기에서 빼기", run: () => setQLinks(quickLinks.filter(x => x !== id)) } : { label: "↗ 오른쪽 위 바로가기에 넣기", run: () => setQLinks([...quickLinks, id]) }] : []),
+    { label: isFav(id) ? "★ 즐겨찾기에서 빼기" : "☆ 즐겨찾기에 넣기", run: () => toggleFav(id) },
     "-", { label: "삭제", danger: true, run: () => deletePage(id) }], e.currentTarget);
   wireComments(id); loadComments(id);
 }
