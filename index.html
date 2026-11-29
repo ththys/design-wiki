@@ -419,6 +419,10 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fe-side label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:10px 0 3px}
 .fe-side label small{font-weight:400;color:var(--muted)}
 .fe-side input,.fe-side select,.fe-side textarea{width:100%;margin-top:3px;font-size:13px}
+.pk{position:relative} .pk .pk-in{padding-right:30px} .pk-x{position:absolute;right:4px;top:7px}
+.pk-list{position:absolute;left:0;right:0;top:100%;z-index:40;max-height:300px;overflow:auto;margin-top:2px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:3px}
+.pk-list button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:6px 8px;border-radius:4px;font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-list button:hover,.pk-list button.on{background:var(--hover)} .pk-none{padding:8px;color:var(--muted);font-size:12px}
 .fe-inl{position:absolute;z-index:30;box-sizing:border-box;resize:none;font-size:14px;font-weight:700;line-height:1.35;padding:10px 12px;border:2px solid var(--brand);border-radius:8px;background:var(--panel);color:var(--ink);box-shadow:0 4px 16px rgba(0,0,0,.3)}
 .fc-lk{cursor:pointer;border-radius:4px;padding:0 3px} .fc:not(.edit) .fc-lk:hover,.fc-lk:hover{background:var(--brand);color:#fff}
 .fe-side textarea{resize:vertical;font-family:inherit}
@@ -1289,8 +1293,10 @@ function layoutFlow(data, size, dir){
   const pos = {}; const setPos = L => layers[L].forEach((id, i) => pos[id] = i);
   layers.forEach((l, L) => { l.sort((a, b) => byid[a]._i - byid[b]._i); setPos(L); });
   const bary = (id, nb) => { const ps = nb[id].filter(x => pos[x] != null && layer[x] !== layer[id]); return ps.length ? ps.reduce((s, x) => s + pos[x], 0) / ps.length : null; };
-  const sortL = (L, nb) => { const l = layers[L]; const key = {}; l.forEach(id => { const b = bary(id, nb); key[id] = byid[id].ord != null ? byid[id].ord : b != null ? b : pos[id]; });
-    l.sort((a, b) => key[a] - key[b] || byid[a]._i - byid[b]._i); setPos(L); };
+  const sortL = (L, nb) => { /* 1순위: 부모(또는 자식) 자리 → 형제끼리 모임, 2순위: 직접 정한 순서(↑↓) → 넣은 순서 */
+    const l = layers[L]; const key = {}; l.forEach(id => { const b = bary(id, nb); key[id] = b != null ? b : pos[id]; });
+    const sub = id => byid[id].ord != null ? byid[id].ord : 1000 + byid[id]._i;
+    l.sort((a, b) => key[a] - key[b] || sub(a) - sub(b)); setPos(L); };
   for (let it = 0; it < 3; it++) { for (let L = 1; L < layers.length; L++) sortL(L, fwdIn); for (let L = layers.length - 2; L >= 0; L--) sortL(L, fwdOut); }
   for (let L = 1; L < layers.length; L++) sortL(L, fwdIn);
   /* 좌표 */
@@ -1483,7 +1489,7 @@ function mountFlow(el, data, opt){
       const t = document.elementFromPoint(ev.clientX, ev.clientY), tn = t && t.closest(".fc-node"); if (tn && el.contains(tn)) tn.classList.add("drop"); };
     const up = ev => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); ln.remove(); stage.querySelectorAll(".fc-node.drop").forEach(n => n.classList.remove("drop"));
       const t = document.elementFromPoint(ev.clientX, ev.clientY), tn = t && t.closest(".fc-node");
-      if (tn && el.contains(tn)) opt.onConnect(from, tn.dataset.id); else { const [x, y] = pt(ev); if (Math.hypot(x - sx, y - sy) > 30) opt.onConnect(from, null); } };
+      if (tn && el.contains(tn)) { if (tn.dataset.id !== from) opt.onConnect(from, tn.dataset.id); } else { const [x, y] = pt(ev); if (Math.hypot(x - sx, y - sy) > 30) opt.onConnect(from, null); } };
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   };
   draw();
@@ -1528,7 +1534,7 @@ function openFlowEditor(block, isNew){
         <label>설명 <small>상자 안에 보임${n.s === "dec" ? " (마름모는 마우스 올릴 때)" : ""}</small><input data-f="d" value="${esc(n.d || "")}" maxlength="300"></label>
         <label>태그 <small>띄어쓰기로 나눔</small><input data-f="tags" value="${esc((n.tags || []).join(" "))}" placeholder="고난이도 연출"></label>
         <label>부연 설명 <small>마우스 올리면 보임 · 눌러서 켜 둘 수 있음</small><textarea data-f="note" rows="4" maxlength="3000">${esc(n.note || "")}</textarea></label>
-        <label>링크 <small>다른 페이지로 이동</small><select data-f="lp"><option value="">없음</option><option value="__url"${n.lu ? " selected" : ""}>웹 주소 직접 넣기…</option>${pageOpts()}</select></label>
+        <label>링크 <small>페이지 이름으로 찾기 · https:// 로 시작하면 웹 주소</small></label><div class="pk"><input class="pk-in" value="${esc(pkLabel(n))}" placeholder="없음 — 눌러서 찾기" autocomplete="off"><div class="pk-list" hidden></div>${n.lp || n.lu ? `<button type="button" class="ibtn pk-x" data-lpx title="링크 빼기">✕</button>` : ""}</div>
         ${n.lu ? `<input data-f="lu" value="${esc(n.lu)}" placeholder="https://">` : ""}
         <label>색</label>${sw(n.c, "data-nc")}
         <div class="fe-row"><label style="flex:1">단계 <small>${data.dir === "v" ? "줄" : "열"}</small><select data-f="col"><option value="">자동</option>${Array.from({ length: lanesN }, (_, i) => `<option value="${i + 1}"${n.col === i + 1 ? " selected" : ""}>${i + 1}${data.lanes[i] ? " · " + esc(data.lanes[i]) : ""}</option>`).join("")}</select></label>
@@ -1538,7 +1544,8 @@ function openFlowEditor(block, isNew){
           <small class="fe-mut">상자 오른쪽${data.dir === "v" ? "(아래)" : ""} 점을 끌어 다른 상자에 놓아도 연결돼요. 빈 곳에 놓으면 새 상자가 생겨요.</small></div>
         ${ins.length ? `<div class="fe-sec"><b>들어오는 연결</b>${ins.map(e => `<div class="fe-edge"><span>← ${nm(e.a)}</span><button class="ibtn" data-ix="${esc(e.a)}" title="연결 끊기">✕</button></div>`).join("")}</div>` : ""}
         <div class="fe-row"><button class="btn sm subtle" data-n="dup">복제</button><span class="grow"></span><button class="btn sm subtle" data-n="del" style="color:var(--danger)">상자 삭제 (Del)</button></div>`;
-      const lp = side.querySelector('[data-f="lp"]'); if (!n.lu) lp.value = n.lp || "";
+      wirePagePick(side.querySelector(".pk"), pkLabel(n), v => { commit(); delete n.lp; delete n.lu; Object.assign(n, v); render(); panel(); });
+      { const x = side.querySelector("[data-lpx]"); if (x) x.onclick = () => { commit(); delete n.lp; delete n.lu; render(); panel(); }; }
       side.querySelectorAll("[data-f]").forEach(inp => {
         const f = inp.dataset.f;
         const apply = () => { const v = inp.value;
@@ -2553,6 +2560,28 @@ document.addEventListener("click", e => {
   const m = e.target.closest("mark.cqm"); if (m) { const rc = document.querySelector(`.rcard[data-rc="${m.dataset.cq}"]`); if (rc) { rc.classList.add("hot", "flash"); setTimeout(() => rc.classList.remove("flash"), 1500); return; } const el = document.getElementById("c-" + m.dataset.cq); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2000); } return; }
   const q = e.target.closest(".cquote[data-cq]"); if (q) { const t = document.querySelector(`#pDoc mark.cqm[data-cq="${q.dataset.cq}"]`); if (t) { t.scrollIntoView({ block: "center", behavior: "smooth" }); document.querySelectorAll(`#pDoc mark.cqm[data-cq="${q.dataset.cq}"]`).forEach(x => { x.classList.add("hot"); setTimeout(() => x.classList.remove("hot"), 2000); }); } else toast("본문에서 이 글을 찾지 못했어요 (바뀌었을 수 있어요)"); }
 });
+
+/* 페이지 고르기 칸 (검색되는 드롭다운) */
+const pkPath = p => pathOf(p).map(x => x.title || "제목 없음").join(" / ");
+const pkLabel = n => n.lp ? (byId(n.lp) ? pkPath(byId(n.lp)) : "지워진 페이지") : n.lu || "";
+function wirePagePick(box, cur, onPick){
+  if (!box) return; const inp = box.querySelector(".pk-in"), list = box.querySelector(".pk-list"); let items = [], hi = 0;
+  const paint = () => { const v = inp.value.trim(), url = /^https?:\/\/\S+/i.test(v);
+    let ps = v && !url && v !== cur ? pages.filter(p => koMatch(pkPath(p), v)) : pages;
+    ps = ps.slice().sort((a, b) => pkPath(a).localeCompare(pkPath(b))).slice(0, 50);
+    items = [...(url ? [{ url: v }] : []), ...ps.map(p => ({ p }))]; hi = Math.min(hi, Math.max(0, items.length - 1));
+    list.innerHTML = items.length ? items.map((it, k) => `<button type="button" data-k="${k}"${k === hi ? ' class="on"' : ""}>${it.url ? `🔗 웹 주소로 넣기: ${esc(it.url)}` : esc(pkPath(it.p))}</button>`).join("") : `<div class="pk-none">맞는 페이지가 없어요</div>`;
+    list.hidden = false; const on = list.querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" }); };
+  const pick = k => { const it = items[k]; if (!it) return; list.hidden = true; inp.blur(); onPick(it.url ? { lu: it.url } : { lp: it.p.id }); };
+  inp.onfocus = () => { hi = 0; paint(); setTimeout(() => { if (inp.value === cur && document.activeElement === inp) inp.select(); }, 0); };
+  inp.oninput = () => { hi = 0; paint(); };
+  inp.onkeydown = e => { if (e.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); hi = Math.max(0, Math.min(items.length - 1, hi + (e.key === "ArrowDown" ? 1 : -1))); paint(); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(hi); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); list.hidden = true; inp.value = cur; inp.blur(); } };
+  list.onmousedown = e => e.preventDefault(); list.onclick = e => { const b = e.target.closest("[data-k]"); if (b) pick(+b.dataset.k); };
+  inp.onblur = () => setTimeout(() => { list.hidden = true; if (document.activeElement !== inp) inp.value = cur; }, 120);
+}
 
 const SHOW_BACKLINKS = false; /* 페이지 아래 "이 페이지를 링크한 곳" 목록 (다시 보이려면 true) */
 /* ───────── 라우팅 ───────── */

@@ -743,6 +743,22 @@ with sync_playwright() as p:
     foc = pg.locator('#pDoc .fc-node[data-id="t"]').count() == 0 and pg.locator('#pDoc .fc-node[data-id="m1"]').count() == 1 and pg.locator("#pDoc .fc-crumb", has_text="이동").count() == 1
     pg.click('#pDoc [data-fb="unfocus"]'); pg.wait_for_timeout(150); back_all = pg.locator('#pDoc .fc-node[data-id="t"]').count() == 1
     check("플로우 보기: 단계 띠·가지 접기(+2)·펼치기·이어 보기·이 가지만·전체로", bands and folded and unf and merged and foc and back_all, f"{bands},{folded},{unf},{merged},{foc},{back_all}")
+
+    # 46) 플로우 편집기: 링크 칸에서 페이지 이름으로 검색해 고르기·웹 주소·빼기
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "링크 검색 플로우"); pg.click("#ed")
+    pg.evaluate("insertKind('flow')"); pg.wait_for_timeout(300); pg.click('[data-fe="add"]'); pg.wait_for_timeout(200)
+    pg.click("#feSide .pk-in"); pg.wait_for_timeout(100); type_ko(pg, "이동 상세"); pg.wait_for_timeout(100)
+    opts = pg.locator("#feSide .pk-list button").all_inner_texts()
+    pg.keyboard.press("Enter"); pg.wait_for_timeout(150)
+    got = pg.locator("#feSide .pk-in").input_value()
+    pg.click("#feSide .pk-in"); pg.keyboard.press("Control+a"); pg.keyboard.type("https://example.com/a"); pg.wait_for_timeout(80); pg.keyboard.press("Enter"); pg.wait_for_timeout(150)
+    url = pg.locator('#feSide [data-f="lu"]').input_value() == "https://example.com/a"
+    pg.click("#feSide [data-lpx]"); pg.wait_for_timeout(100); cleared = pg.locator("#feSide .pk-in").input_value() == ""
+    check("플로우 링크: 이름으로 검색·웹 주소·빼기", len(opts) >= 1 and all("이동 상세" in o for o in opts) and "이동 상세" in got and url and cleared, f"{opts},{got},{url},{cleared}")
+    pg.click('[data-fe="cancel"]'); pg.wait_for_timeout(150)
+    if pg.locator('.fe-text [data-t="ok"]').count(): pg.click('.fe-text [data-t="ok"]'); pg.wait_for_timeout(150)
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
