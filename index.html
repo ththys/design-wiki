@@ -413,9 +413,14 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fe-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap} .fe-tools .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
 .fe-body{flex:1;display:grid;grid-template-columns:1fr 320px;min-height:0}
 .fe-canvas{overflow:hidden;background:var(--side);padding:0;min-height:0;position:relative}
-.fe-canvas .fc{height:100%;margin:0;display:flex;flex-direction:column;border:0;border-radius:0;background:none} .fe-canvas .fc-scroll{max-height:none;flex:1;min-height:0;cursor:grab}
+.fe-canvas .fc{position:absolute!important;inset:0;height:auto!important;margin:0;display:flex!important;flex-direction:column;border:0;border-radius:0;background:none}
+.fe-canvas .fc-scroll{max-height:none!important;flex:1 1 auto;min-height:0;height:100%;cursor:grab}
 .fe-canvas .fc.panning .fc-scroll{cursor:grabbing;user-select:none} .fe-canvas .fc-node{cursor:pointer}
 .fe-zoom{min-width:52px}
+.fc-e.side .ln{stroke-dasharray:5 4}
+.fc-node.fc-dragging{opacity:.75;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:none}
+.fc-node.rb{box-shadow:-4px 0 0 var(--brand)} .fc-node.ra{box-shadow:4px 0 0 var(--brand)}
+.fc-stage[data-dir="h"] .fc-node.rb{box-shadow:0 -4px 0 var(--brand)} .fc-stage[data-dir="h"] .fc-node.ra{box-shadow:0 4px 0 var(--brand)}
 .fe-side{border-left:1px solid var(--line2);overflow:auto;padding:12px 14px 30px;font-size:13px}
 .fe-sec{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line2)}
 .fe-side label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:10px 0 3px}
@@ -1284,12 +1289,15 @@ function layoutFlow(data, size, dir){
   N.filter(n => !inn[n.id].length).concat(N).forEach(n => { if (!st[n.id]) dfs(n.id); });
   const fwdOut = {}, fwdIn = {}; ids.forEach(id => { fwdOut[id] = []; fwdIn[id] = []; });
   data.edges.forEach(e => { if (!back.has(e)) { fwdOut[e.a].push(e.b); fwdIn[e.b].push(e.a); } });
-  const indeg = {}; ids.forEach(id => indeg[id] = fwdIn[id].length);
+  /* 배치는 '처음 연결한 부모' 하나만 따름 (마인드맵처럼 부모 밑에 붙음). 다른 부모에서 오는 선은 그림으로만 */
+  const prim = {}; data.edges.forEach(e => { if (!back.has(e) && e.a !== e.b && prim[e.b] == null) prim[e.b] = e.a; });
+  const tIn = {}, tOut = {}; ids.forEach(id => { tIn[id] = []; tOut[id] = []; }); Object.keys(prim).forEach(b => { tIn[b].push(prim[b]); tOut[prim[b]].push(b); });
+  const indeg = {}; ids.forEach(id => indeg[id] = tIn[id].length);
   const q = ids.filter(id => !indeg[id]), topo = [];
-  while (q.length) { const id = q.shift(); topo.push(id); fwdOut[id].forEach(b => { if (--indeg[b] === 0) q.push(b); }); }
+  while (q.length) { const id = q.shift(); topo.push(id); tOut[id].forEach(b => { if (--indeg[b] === 0) q.push(b); }); }
   ids.forEach(id => { if (!topo.includes(id)) topo.push(id); });
   const layer = {};
-  topo.forEach(id => { const n = byid[id]; if (n.col) { layer[id] = n.col - 1; return; } let L = 0; fwdIn[id].forEach(a => { if (layer[a] != null) L = Math.max(L, layer[a] + 1); }); layer[id] = L; });
+  topo.forEach(id => { const n = byid[id]; if (n.col) { layer[id] = n.col - 1; return; } let L = 0; tIn[id].forEach(a => { if (layer[a] != null) L = Math.max(L, layer[a] + 1); }); layer[id] = L; });
   const nL = Math.max(0, ...ids.map(id => layer[id])) + 1, layers = Array.from({ length: Math.max(nL, data.lanes.length) }, () => []);
   ids.forEach(id => layers[layer[id]].push(id));
   const pos = {}; const setPos = L => layers[L].forEach((id, i) => pos[id] = i);
@@ -1299,8 +1307,8 @@ function layoutFlow(data, size, dir){
     const l = layers[L]; const key = {}; l.forEach(id => { const b = bary(id, nb); key[id] = b != null ? b : pos[id]; });
     const sub = id => byid[id].ord != null ? byid[id].ord : 1000 + byid[id]._i;
     l.sort((a, b) => key[a] - key[b] || sub(a) - sub(b)); setPos(L); };
-  for (let it = 0; it < 3; it++) { for (let L = 1; L < layers.length; L++) sortL(L, fwdIn); for (let L = layers.length - 2; L >= 0; L--) sortL(L, fwdOut); }
-  for (let L = 1; L < layers.length; L++) sortL(L, fwdIn);
+  for (let it = 0; it < 3; it++) { for (let L = 1; L < layers.length; L++) sortL(L, tIn); for (let L = layers.length - 2; L >= 0; L--) sortL(L, tOut); }
+  for (let L = 1; L < layers.length; L++) sortL(L, tIn);
   /* 좌표 */
   const H = dir !== "v", GAP_L = H ? 72 : 56, GAP_N = H ? 18 : 20, padTop = data.lanes.length ? (H ? 34 : 0) : 0, padLeft = data.lanes.length && !H ? 96 : 0;
   const box = {}, laneStart = [];
@@ -1313,7 +1321,7 @@ function layoutFlow(data, size, dir){
     const bl = []; l.forEach((id, k) => { bl.push({ s: want(id) - off[k], c: 1 }); while (bl.length > 1 && bl[bl.length - 2].s / bl[bl.length - 2].c > bl[bl.length - 1].s / bl[bl.length - 1].c) { const b = bl.pop(); bl[bl.length - 1].s += b.s; bl[bl.length - 1].c += b.c; } });
     let k = 0; bl.forEach(b => { const y = b.s / b.c; for (let t = 0; t < b.c; t++, k++) P[l[k]] = y + off[k]; }); };
   const wantFrom = nb => id => { const ns = nb[id].filter(x => layer[x] !== layer[id] && P[x] != null); return ns.length ? ns.reduce((t, x) => t + ctr(x), 0) / ns.length - along(id) / 2 : P[id]; };
-  for (let it = 0; it < 4; it++) { for (let L = 1; L < layers.length; L++) place(layers[L], wantFrom(fwdIn)); for (let L = layers.length - 2; L >= 0; L--) place(layers[L], wantFrom(fwdOut)); }
+  for (let it = 0; it < 4; it++) { for (let L = 1; L < layers.length; L++) place(layers[L], wantFrom(tIn)); for (let L = layers.length - 2; L >= 0; L--) place(layers[L], wantFrom(tOut)); }
   const base = H ? padTop : padLeft, minP = Math.min(...ids.map(id => P[id])); ids.forEach(id => { P[id] += base - minP; });
   layers.forEach((l, L) => { const [ls, lt] = laneStart[L]; l.forEach(id => { const s = size[id];
     box[id] = H ? { x: ls + (lt - s.w) / 2 * (byid[id].s === "dec" ? 1 : 0), y: P[id], w: s.w, h: s.h } : { x: P[id], y: ls + (lt - s.h) / 2, w: s.w, h: s.h }; }); });
@@ -1327,6 +1335,12 @@ function layoutFlow(data, size, dir){
     if (e.a === e.b) { const cx = H ? s.x + s.w / 2 : s.x + s.w, cy = H ? s.y + s.h : s.y + s.h / 2;
       d = H ? `M${cx + 18},${cy} C${cx + 18},${cy + 34} ${cx - 18},${cy + 34} ${cx - 18},${cy}` : `M${cx},${cy - 14} C${cx + 34},${cy - 14} ${cx + 34},${cy + 14} ${cx},${cy + 14}`;
       mx = H ? cx : cx + 26; my = H ? cy + 26 : cy; if (H) Ht = Math.max(Ht, cy + 40); else W = Math.max(W, cx + 40); }
+    else if (!back.has(e) && layer[e.a] === layer[e.b]) { /* 같은 줄끼리 (두 번째 부모 등): 줄 위로 둥글게 넘어가기 */
+      if (H) { const sx = s.x, sy = s.y + s.h / 2, tx = t.x, ty = t.y + t.h / 2, bx = Math.min(sx, tx) - 30 - Math.abs(ty - sy) * .08;
+        d = `M${sx},${sy} C${bx},${sy} ${bx},${ty} ${tx},${ty}`; mx = bx + 8; my = (sy + ty) / 2; }
+      else { const sx = s.x + s.w / 2, sy = s.y, tx = t.x + t.w / 2, ty = t.y, by = Math.min(sy, ty) - 26 - Math.min(30, Math.abs(tx - sx) * .04);
+        d = `M${sx},${sy} C${sx},${by} ${tx},${by} ${tx},${ty}`; mx = (sx + tx) / 2; my = by + 6; }
+    }
     else if (!isBack) {
       if (H) { const sx = s.x + s.w, sy = s.y + s.h / 2, tx = t.x, ty = t.y + t.h / 2, dx = Math.max(28, (tx - sx) / 2);
         d = `M${sx},${sy} C${sx + dx},${sy} ${tx - dx},${ty} ${tx},${ty}`; mx = (sx + 3 * (sx + dx) + 3 * (tx - dx) + tx) / 8; my = (sy + ty) / 2; }
@@ -1343,9 +1357,9 @@ function layoutFlow(data, size, dir){
         const dy = ty < sy ? -1 : 1;
         d = `M${sx},${sy} H${lx - r} Q${lx},${sy} ${lx},${sy + dy * r} V${ty - dy * r} Q${lx},${ty} ${lx - r},${ty} H${tx}`; mx = lx; my = (sy + ty) / 2; W = Math.max(W, lx + 14); }
     }
-    edges.push({ e, d, mx, my, back: isBack });
+    edges.push({ e, d, mx, my, back: isBack && !(layer[e.a] === layer[e.b] && !back.has(e)), side: layer[e.a] === layer[e.b] && !back.has(e) && e.a !== e.b });
   });
-  return { box, edges, layer, W: W + 24, H: Ht + 24, back, fwdIn, fwdOut, lanes: data.lanes.map((t, L) => ({ t, at: laneStart[L] ? laneStart[L][0] : 0, th: laneStart[L] ? laneStart[L][1] : 0 })) };
+  return { box, edges, layer, layers, prim, W: W + 24, H: Ht + 24, back, fwdIn, fwdOut, lanes: data.lanes.map((t, L) => ({ t, at: laneStart[L] ? laneStart[L][0] : 0, th: laneStart[L] ? laneStart[L][1] : 0 })) };
 }
 function flowNodeHTML(n, opt){
   const sh = n.s || "proc", hasLink = n.lp ? !!byId(n.lp) : !!n.lu;
@@ -1412,7 +1426,7 @@ function mountFlow(el, data, opt){
       return dir === "v" ? `<div class="fc-band v${i % 2 ? " alt" : ""}" style="top:${a}px;height:${b - a}px;width:${L.W}px"><span>${esc(l.t)}</span></div>` : `<div class="fc-band h${i % 2 ? " alt" : ""}" style="left:${a}px;width:${b - a}px;height:${L.H}px"><span>${esc(l.t)}</span></div>`; }).join("");
     const mk = c => `<marker id="fa-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fa ${c}"/></marker>`;
     const svg = `<svg class="fc-svg" width="${L.W}" height="${L.H}"><defs>${["n", "hi", "orange", "blue", "green", "yellow", "red", "purple", "grey"].map(mk).join("")}</defs>${L.edges.map((x, i) =>
-      `<g class="fc-e${x.e.st === "dash" ? " dash" : ""}${x.e.c ? " c-" + x.e.c : ""}${x.back ? " back" : ""}" data-ei="${i}"><path class="hit" d="${x.d}"/><path class="ln" d="${x.d}" marker-end="url(#fa-${x.e.c || "n"})"/></g>`).join("")}</svg>`;
+      `<g class="fc-e${x.e.st === "dash" ? " dash" : ""}${x.e.c ? " c-" + x.e.c : ""}${x.back ? " back" : ""}${x.side ? " side" : ""}" data-ei="${i}"><path class="hit" d="${x.d}"/><path class="ln" d="${x.d}" marker-end="url(#fa-${x.e.c || "n"})"/></g>`).join("")}</svg>`;
     const labels = L.edges.map((x, i) => x.e.l ? `<div class="fc-el" data-ei="${i}" style="left:${x.mx}px;top:${x.my}px">${esc(x.e.l)}</div>` : "").join("");
     stage.insertAdjacentHTML("afterbegin", lanes + svg); stage.insertAdjacentHTML("beforeend", labels + `<div class="fc-tips"></div>`);
     stage.style.width = L.W + "px"; stage.style.height = L.H + "px";
@@ -1480,9 +1494,21 @@ function mountFlow(el, data, opt){
       ...(st.focus ? ["-", { label: "전체 보기", run: () => { st.focus = null; st.fit = true; draw(); } }] : [])], null, e.clientX, e.clientY); };
   el.onmouseover = e => { if (opt.edit) return; const nd = e.target.closest(".fc-node"); const id = nd ? nd.dataset.id : (e.target.closest(".fc-tip") ? hover : null); if (id !== hover) { hover = id; paintTips(); } };
   el.onmouseleave = () => { if (hover) { hover = null; paintTips(); } };
-  /* 편집: 점 끌어서 연결 */
+  /* 편집: 상자 끌어서 형제끼리 순서 바꾸기 / 점 끌어서 연결 */
   if (opt.edit) el.onpointerdown = e => {
-    const port = e.target.closest(".fc-port"); if (!port) return; e.preventDefault();
+    const port = e.target.closest(".fc-port");
+    if (!port) { const nd = e.target.closest(".fc-node"); if (!nd || e.button || e.target.closest("button")) return; const id = nd.dataset.id, x0 = e.clientX, y0 = e.clientY; let on = false, tgt = null;
+      const mv = ev => { const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!on && Math.hypot(dx, dy) < 6) return;
+        if (!on) { on = true; nd.classList.add("fc-dragging"); el.classList.add("reorder"); }
+        nd.style.transform = `translate(${dx / st.zoom}px,${dy / st.zoom}px)`; el.querySelectorAll(".fc-node.rb,.fc-node.ra").forEach(x => x.classList.remove("rb", "ra")); tgt = null;
+        nd.style.pointerEvents = "none"; const t = document.elementFromPoint(ev.clientX, ev.clientY); nd.style.pointerEvents = "";
+        const tn = t && t.closest(".fc-node"); if (tn && tn !== nd && el.contains(tn)) { const r = tn.getBoundingClientRect(), after = st.dir === "v" ? ev.clientX > r.left + r.width / 2 : ev.clientY > r.top + r.height / 2; tn.classList.add(after ? "ra" : "rb"); tgt = { id: tn.dataset.id, after }; } };
+      const upf = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", upf); if (!on) return;
+        nd.classList.remove("fc-dragging"); nd.style.transform = ""; el.classList.remove("reorder"); el.querySelectorAll(".fc-node.rb,.fc-node.ra").forEach(x => x.classList.remove("rb", "ra"));
+        const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; el.addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => el.removeEventListener("click", stop, true), 0);
+        if (tgt && opt.onReorder) opt.onReorder(id, tgt.id, tgt.after); };
+      addEventListener("pointermove", mv); addEventListener("pointerup", upf); return; }
+    e.preventDefault();
     const from = port.closest(".fc-node").dataset.id, stage = el.querySelector(".fc-stage"), svg = stage.querySelector(".fc-svg");
     const pt = ev => { const r = stage.getBoundingClientRect(); return [(ev.clientX - r.left) / st.zoom, (ev.clientY - r.top) / st.zoom]; };
     const b = st.L.box[from], sx = st.dir === "v" ? b.x + b.w / 2 : b.x + b.w, sy = st.dir === "v" ? b.y + b.h : b.y + b.h / 2;
@@ -1536,7 +1562,12 @@ function openFlowEditor(block, isNew){
     const sc1 = canvas.querySelector(".fc-scroll"); if (keep && sc1) { sc1.scrollLeft = keep[0]; sc1.scrollTop = keep[1]; } };
   const renderCore = () => { view = mountFlow(canvas, data, { edit: true, sel: () => sel, zoom, onZoom: z => { zoom = z; paintZoom(); },
       onNode: id => { sel = { node: id }; view.paint(); panel(); }, onEdge: (i, e) => { sel = { edge: data.edges.indexOf(data.edges.find(x => x.a === e.a && x.b === e.b)), key: e.a + ">" + e.b }; view.paint(); panel(); },
-      onBlank: () => { sel = null; view.paint(); panel(); }, onFold: id => { const n = data.nodes.find(x => x.id === id); if (!n) return; commit(); if (n.fold) delete n.fold; else n.fold = true; render(); }, onConnect: (a, b) => { commit(); if (b) { if (!data.edges.some(e => e.a === a && e.b === b)) data.edges.push({ a, b }); sel = { node: b }; } else { const id = addNode(a); sel = { node: id }; } render(); panel(true); } });
+      onBlank: () => { sel = null; view.paint(); panel(); },
+      onReorder: (a, b, after) => { const L = view.L, pa = L.prim[a], pb = L.prim[b];
+        if (L.layer[a] !== L.layer[b] || (pa || null) !== (pb || null)) { toast("같은 부모 밑에 있는 상자끼리만 순서를 바꿀 수 있어요"); return; }
+        const row = L.layers[L.layer[a]].filter(id => (L.prim[id] || null) === (pa || null)).filter(id => id !== a); let i = row.indexOf(b); if (i < 0) return; if (after) i++; row.splice(i, 0, a);
+        commit(); row.forEach((id, k) => { const n = data.nodes.find(x => x.id === id); if (n) n.ord = k; }); sel = { node: a }; render(); panel(); },
+      onFold: id => { const n = data.nodes.find(x => x.id === id); if (!n) return; commit(); if (n.fold) delete n.fold; else n.fold = true; render(); }, onConnect: (a, b) => { commit(); if (b) { if (!data.edges.some(e => e.a === a && e.b === b)) data.edges.push({ a, b }); sel = { node: b }; } else { const id = addNode(a); sel = { node: id }; } render(); panel(true); } });
     fixEdgeSel(); view.paint();
     modalEl.querySelector('[data-fe="dir"]').textContent = data.dir === "v" ? "↕ 세로 (위→아래)" : "↔ 가로 (왼→오른)"; };
   const fixEdgeSel = () => { if (sel && sel.key) { const [a, b] = sel.key.split(">"); const i = data.edges.findIndex(e => e.a === a && e.b === b); if (i < 0) sel = null; else { /* 그림 순서 = data.edges 순서 */ sel.edge = i; } } };

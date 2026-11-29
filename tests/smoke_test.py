@@ -778,6 +778,25 @@ with sync_playwright() as p:
     if pg.locator('.fe-text [data-t="ok"]').count(): pg.click('.fe-text [data-t="ok"]'); pg.wait_for_timeout(150)
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 48) 플로우 편집기: 그림 칸이 창을 채움·두 번째 부모가 있어도 처음 부모 밑에·상자 끌어서 형제 순서 바꾸기
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "순서 끌기"); pg.click("#ed")
+    fd = {"dir": "v", "nodes": [{"id": "s", "t": "시작"}, {"id": "k", "t": "공격"}, {"id": "h", "t": "피격"}, {"id": "a", "t": "가"}, {"id": "b", "t": "나"}, {"id": "c", "t": "다"}],
+          "edges": [{"a": "s", "b": "k"}, {"a": "s", "b": "h"}, {"a": "k", "b": "h"}, {"a": "h", "b": "a"}, {"a": "h", "b": "b"}, {"a": "h", "b": "c"}]}
+    pg.evaluate("d => { const x = document.createElement('div'); x.className = 'flow'; x.setAttribute('data-flow', JSON.stringify(d)); const e = document.querySelector('#ed'); e.innerHTML = ''; e.appendChild(x); prepEditor(e); openFlowEditor(x); }", fd)
+    pg.wait_for_timeout(400)
+    fill = pg.evaluate("(() => { const c = document.querySelector('#feCanvas').getBoundingClientRect(), s = document.querySelector('#feCanvas .fc-scroll').getBoundingClientRect(); return s.height > c.height - 4; })()")
+    yy = lambda i: pg.locator(f'#feCanvas .fc-node[data-id="{i}"]').bounding_box()["y"]
+    same_row = abs(yy("k") - yy("h")) < 2
+    order = lambda: [x for x in pg.evaluate("[...document.querySelectorAll('#feCanvas .fc-node')].filter(n => ['a','b','c'].includes(n.dataset.id)).sort((p, q) => p.getBoundingClientRect().x - q.getBoundingClientRect().x).map(n => n.dataset.id)")]
+    o1 = order(); ba = pg.locator('#feCanvas .fc-node[data-id="a"]').bounding_box(); bc = pg.locator('#feCanvas .fc-node[data-id="c"]').bounding_box()
+    pg.mouse.move(ba["x"] + 20, ba["y"] + 10); pg.mouse.down(); pg.mouse.move(bc["x"] + bc["width"] - 10, bc["y"] + 10, steps=8); pg.mouse.up(); pg.wait_for_timeout(200)
+    o2 = order()
+    check("플로우 편집기: 그림 칸 꽉 참·처음 부모 밑에·상자 끌어서 형제 순서", fill and same_row and o1 == ["a", "b", "c"] and o2 == ["b", "c", "a"], f"{fill},{same_row},{o1},{o2}")
+    pg.click('[data-fe="cancel"]'); pg.wait_for_timeout(150)
+    if pg.locator('.fe-text [data-t="ok"]').count(): pg.click('.fe-text [data-t="ok"]'); pg.wait_for_timeout(150)
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
