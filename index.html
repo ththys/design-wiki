@@ -413,9 +413,9 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fc-tip .tt button{border:0;background:none;cursor:pointer;padding:0 2px;font-size:13px}
 .fc-tip .tn{white-space:pre-wrap;color:var(--ink);margin-top:4px}
 .fc-tip .tl{display:block;margin-top:6px;border:0;background:var(--sel);color:var(--brand);border-radius:4px;padding:4px 8px;cursor:pointer;font-size:12px;text-align:left;width:100%}
-.doc .flow,.doc .gantt{margin:0 0 16px} .editor .flow,.editor .gantt{position:relative;cursor:pointer}
+.doc .flow,.doc .gantt,.doc .tline{margin:0 0 16px} .editor .flow,.editor .gantt,.editor .tline{position:relative;cursor:pointer}
 .editor .xbar{position:absolute;top:-15px;left:8px;z-index:4;display:none;gap:4px;align-items:center}
-.editor .opts:hover>.xbar,.editor .flow:hover>.xbar,.editor .gantt:hover>.xbar,.editor .xsel>.xbar,.editor .bd-src>.xbar{display:flex}
+.editor .opts:hover>.xbar,.editor .flow:hover>.xbar,.editor .gantt:hover>.xbar,.editor .tline:hover>.xbar,.editor .xsel>.xbar,.editor .bd-src>.xbar{display:flex}
 .editor .xbar>button{position:static!important;display:inline-flex!important;align-items:center;height:26px;box-shadow:var(--shadow)}
 /* 편집기 큰 창 */
 .modal.wide.xl{width:min(1500px,100%);height:calc(100vh - 40px);position:relative}
@@ -463,6 +463,34 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 @media (max-width:900px){.fe-body{grid-template-columns:1fr;grid-template-rows:1fr 45%}.fe-side{border-left:0;border-top:1px solid var(--line2)}}
 /* ── 간트 ── */
 .gt{border:1px solid var(--line);border-radius:8px;background:var(--panel);margin:0 0 16px;font-size:12px;position:relative}
+/* 타임라인 */
+.tl{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+.tl-body{display:flex;overflow:auto;max-height:70vh}
+.tl-left{flex:none;width:180px;border-right:1px solid var(--line);position:sticky;left:0;background:var(--panel);z-index:4}
+.tl-lh{height:28px;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--line);font-weight:700;color:var(--sub);font-size:12px;position:sticky;top:0;background:var(--panel)} .tl-lh small{font-weight:400;color:var(--muted)}
+.tl-gh{display:flex;align-items:center;padding:0 10px;font-size:11.5px;font-weight:700;color:var(--sub);background:var(--hover);border-bottom:1px solid var(--line2)}
+.tl-tn{display:flex;align-items:center;gap:6px;padding:0 10px;font-size:12.5px;border-bottom:1px solid var(--line2);white-space:nowrap;overflow:hidden} .tl-tn span:last-child{overflow:hidden;text-overflow:ellipsis}
+.tl-rk{flex:none;min-width:16px;height:16px;border-radius:8px;background:var(--hover);color:var(--muted);font-size:10px;display:grid;place-items:center}
+.tl-right{flex:1;min-width:0}
+.tl-w{position:relative;cursor:col-resize}
+.tl-ruler{position:relative;height:28px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:3}
+.tl-tk{position:absolute;top:0;height:28px;border-left:1px solid var(--line2);padding:6px 0 0 3px;font-size:10.5px;color:var(--muted);white-space:nowrap}
+.tl-rows{position:relative;background-image:linear-gradient(90deg,var(--line2) 1px,transparent 1px)}
+.tl-grow{position:absolute;left:0;right:0;background:var(--hover);opacity:.6;border-bottom:1px solid var(--line2)}
+.tl-row{position:absolute;left:0;right:0;border-bottom:1px solid var(--line2)}
+.tl-st{position:absolute;top:4px;bottom:4px;border-radius:5px;background:color-mix(in srgb,var(--tc,#8590a2) 30%,var(--panel));border:1px solid var(--tc,#8590a2);font-size:11.5px;overflow:hidden;cursor:pointer;transition:box-shadow .1s,opacity .1s}
+.tl-st span{display:block;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
+.tl-nt{position:absolute;top:0;bottom:0;width:0;cursor:pointer} .tl-nt i{position:absolute;left:-6px;top:9px;width:12px;height:12px;background:var(--tc,#8270db);transform:rotate(45deg);border-radius:2px}
+.tl-nt span{position:absolute;left:9px;top:7px;font-size:11px;white-space:nowrap;color:var(--sub);font-weight:600}
+.tl-st.on{box-shadow:0 0 0 2px var(--tc,#8590a2)} .tl-st.win{background:var(--tc,#8590a2)} .tl-st.win span{color:#fff}
+.tl-nt.on i{box-shadow:0 0 0 3px color-mix(in srgb,var(--tc,#8270db) 40%,transparent)} .tl-nt.on span{color:var(--ink)}
+.tl-st.c-orange,.tl-nt.c-orange{--tc:#e2611b} .tl-st.c-blue,.tl-nt.c-blue{--tc:#1d7afc} .tl-st.c-green,.tl-nt.c-green{--tc:#22a06b} .tl-st.c-yellow,.tl-nt.c-yellow{--tc:#e2b203} .tl-st.c-red,.tl-nt.c-red{--tc:#e2483d} .tl-st.c-purple,.tl-nt.c-purple{--tc:#8270db} .tl-st.c-grey,.tl-nt.c-grey{--tc:#8590a2}
+.tl-head{position:absolute;top:0;bottom:0;width:0;border-left:2px solid #e2483d;z-index:5;pointer-events:none} .tl-head b{position:absolute;top:4px;left:2px;background:#e2483d;color:#fff;font-size:10.5px;padding:1px 5px;border-radius:3px;white-space:nowrap}
+.tl-now{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 12px;border-top:1px solid var(--line);font-size:12.5px;min-height:34px} .tl-now .mut{color:var(--muted)} .tl-now small{color:var(--muted)} .tl-tt{font-weight:700;color:#e2483d} .tl-nn{color:#8270db;font-weight:700}
+.tl-flow{border-top:1px solid var(--line);padding:6px 0;max-height:260px;overflow:auto;font-size:12.5px}
+.tl-ev{display:flex;gap:8px;align-items:baseline;padding:3px 12px;cursor:pointer} .tl-ev:hover{background:var(--hover)} .tl-ev.past{opacity:.55} .tl-ev small{color:var(--muted)}
+.tl-evt{flex:none;width:52px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.tl-k{font-size:11px;font-weight:700} .tl-k.st{color:#22a06b} .tl-k.en{color:#8590a2} .tl-k.nt{color:#8270db}
 .gt-empty{padding:30px;text-align:center;color:var(--muted)}
 .gt-body{display:flex;max-height:70vh;overflow:auto}
 .gt-left{flex:none;width:190px;border-right:1px solid var(--line);position:sticky;left:0;background:var(--panel);z-index:3}
@@ -848,6 +876,7 @@ function sanitize(html){
           if (e.children.length) out.appendChild(e); return; }
         if (cl.contains("opts")) { const e = doc.createElement("div"); e.className = "opts"; e.setAttribute("data-opts", JSON.stringify(parseOptsAttr(n.getAttribute("data-opts")))); out.appendChild(e); return; }
         if (cl.contains("flow")) { const e = doc.createElement("div"); e.className = "flow"; e.setAttribute("data-flow", JSON.stringify(parseFlowAttr(n.getAttribute("data-flow")))); out.appendChild(e); return; }
+        if (cl.contains("tline")) { const e = doc.createElement("div"); e.className = "tline"; e.setAttribute("data-tline", JSON.stringify(parseTlineAttr(n.getAttribute("data-tline")))); out.appendChild(e); return; }
         if (cl.contains("gantt")) { const e = doc.createElement("div"); e.className = "gantt"; e.setAttribute("data-gantt", JSON.stringify(parseGanttAttr(n.getAttribute("data-gantt")))); out.appendChild(e); return; }
         if (cl.contains("toc")) { const e = doc.createElement("div"); e.className = "toc"; out.appendChild(e); return; }
         if (cl.contains("include")) { const pg = n.getAttribute("data-page"); if (pg && /^[\w-]+$/.test(pg)) { const e = doc.createElement("div"); e.className = "include"; e.setAttribute("data-page", pg); out.appendChild(e); } return; }
@@ -894,6 +923,7 @@ function sanitize(html){
   return out.innerHTML;
 }
 const plainOf = html => { const d = document.createElement("div"); d.innerHTML = html;
+  d.querySelectorAll("div.tline").forEach(x => x.textContent = " " + tlineText(parseTlineAttr(x.getAttribute("data-tline"))) + " ");
   d.querySelectorAll("div.flow").forEach(x => x.textContent = " " + flowText(parseFlowAttr(x.getAttribute("data-flow"))) + " "); d.querySelectorAll("div.opts").forEach(x => x.textContent = " " + optsText(parseOptsAttr(x.getAttribute("data-opts"))) + " "); d.querySelectorAll("div.gantt").forEach(x => x.textContent = " " + ganttText(parseGanttAttr(x.getAttribute("data-gantt"))) + " "); d.querySelectorAll("p,li,h1,h2,h3,h4,h5,h6,td,th,pre,blockquote,figcaption").forEach(e => e.append(" ")); return d.textContent.replace(/\s+/g, " ").trim(); };
 const linksOf = html => { const d = document.createElement("div"); d.innerHTML = html; return [...new Set([...d.querySelectorAll("a[data-page],div.include[data-page]")].map(a => a.getAttribute("data-page"))
   .concat([...d.querySelectorAll("div.flow")].flatMap(x => flowLinks(parseFlowAttr(x.getAttribute("data-flow")))), [...d.querySelectorAll("div.gantt")].flatMap(x => parseGanttAttr(x.getAttribute("data-gantt")).items.filter(i => i.lp).map(i => i.lp))))]; };
@@ -918,6 +948,7 @@ function renderExtras(root, curId, depth){
   root.querySelectorAll("div.flow:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountFlow(x, parseFlowAttr(x.getAttribute("data-flow"))); });
   root.querySelectorAll("div.opts:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountOpts(x, parseOptsAttr(x.getAttribute("data-opts"))); });
   root.querySelectorAll("div.gantt:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountGantt(x, parseGanttAttr(x.getAttribute("data-gantt"))); });
+  root.querySelectorAll("div.tline:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountTline(x, parseTlineAttr(x.getAttribute("data-tline"))); });
   root.querySelectorAll("table").forEach(makeSortable); markDue(root);
   if (depth > 0) { root.querySelectorAll("div.toc").forEach(b => b.remove()); return; }
   const hs = [...root.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter(h => !h.closest(".include") && h.textContent.trim());
@@ -937,7 +968,7 @@ function wireExtras(root){
 /* 편집기: 글자 상자(날짜·상태)·자리 상자(목차·불러오기) 준비 */
 function prepEditor(root){
   root.querySelectorAll("span.status,span.mention,span.ick,time.date,div.toc,div.include").forEach(x => x.contentEditable = "false"); markDue(root);
-  root.querySelectorAll("div.flow").forEach(prepFlowBlock); root.querySelectorAll("div.gantt").forEach(prepGanttBlock); root.querySelectorAll("div.opts").forEach(prepOptsBlock);
+  root.querySelectorAll("div.flow").forEach(prepFlowBlock); root.querySelectorAll("div.gantt").forEach(prepGanttBlock); root.querySelectorAll("div.tline").forEach(prepTlineBlock); root.querySelectorAll("div.opts").forEach(prepOptsBlock);
   if (root === ed || (root && root.classList && root.classList.contains("rbox"))) wrapStrayMedia(root);
   root.querySelectorAll("span.ifig").forEach(x => x.contentEditable = "false");
   root.querySelectorAll("div.toc").forEach(x => x.textContent = "목차 — 보기 화면에서 이 페이지의 제목들이 여기에 나와요");
@@ -1198,7 +1229,7 @@ function showKeys(){
       [T("//"), "날짜 넣기"], [T(":"), "이모지 고르기 (앞에 띄어쓰기)"], [T("/"), "넣기 메뉴 (앞에 띄어쓰기)"]])
     + sec("넣기 메뉴 — / 뒤에 영어로 쳐도 돼요", [
       [T("/expand"), "접기"], [T("/status"), "상태 배지"], [T("/date"), "날짜"], [T("/decision"), "결정"], [T("/action"), "할 일"], [T("/toc"), "목차"],
-      [T("/layout"), "2단·3단 나누기"], [T("/include"), "다른 페이지 내용 불러오기"], [T("/flowchart"), "플로우차트"], [T("/gantt"), "간트 차트 (일정)"], [T("/options"), "옵션 패널 (설정 창 예시)"], [T("/side"), "나란히 놓기 (이미지·패널 옆에)"], [T("/panel"), "패널 5종"], [T("/code"), "코드 블록"], [T("/quote"), "인용"],
+      [T("/layout"), "2단·3단 나누기"], [T("/include"), "다른 페이지 내용 불러오기"], [T("/flowchart"), "플로우차트"], [T("/gantt"), "간트 차트 (일정)"], [T("/timeline"), "타임라인 (몽타주처럼 초 단위 스테이트·노티파이)"], [T("/options"), "옵션 패널 (설정 창 예시)"], [T("/side"), "나란히 놓기 (이미지·패널 옆에)"], [T("/panel"), "패널 5종"], [T("/code"), "코드 블록"], [T("/quote"), "인용"],
       [T("/divider"), "구분선"], [T("/table"), "표"], [T("/image"), "이미지·영상"], [T("/emoji"), "이모지"], [T("/heading"), "제목 1~6"]]);
   const right = sec("편집 단축키", [
       [K("Mod+B") + " " + K("Mod+I") + " " + K("Mod+U"), "굵게 · 기울임 · 밑줄"], [K("Mod+Shift+S"), "취소선"], [K("Mod+Shift+M"), "코드"],
@@ -1928,6 +1959,118 @@ function openGanttEditor(block, isNew){
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); m.querySelector('[data-ge="ok"]').click(); } });
   rows(); preview();
 }
+/* ───────── 타임라인 (몽타주처럼: 초 단위, 트랙마다 스테이트 막대·노티파이 ◆) ─────────
+   data-tline = {title, items:[{id, g 묶음, t 트랙, n 이름, s 시작초, e 끝초(없으면 노티파이), c 색, note}]}
+   트랙 순서 = 위가 우선순위 높음. 재생 헤드를 옮기면 그 순간 켜진 것·이기는 것(맨 위)을 보여 줌 */
+const tnum = v => { const x = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isFinite(x) && x >= 0 && x < 100000 ? Math.round(x * 1000) / 1000 : null; };
+function cleanTline(d){
+  d = d && typeof d === "object" ? d : {}; const o = { title: fstr(d.title, 80), items: [] }, ids = new Set();
+  (Array.isArray(d.items) ? d.items : []).slice(0, 400).forEach(x => { if (!x) return; let id = fstr(x.id, 24); if (!/^[\w-]+$/.test(id) || ids.has(id)) id = fuid(); ids.add(id);
+    const it = { id, n: fstr(x.n, 80) }; if (x.g) it.g = fstr(x.g, 40); if (x.t) it.t = fstr(x.t, 40);
+    const sv = tnum(x.s), ev = tnum(x.e); if (sv != null) it.s = sv; if (ev != null && sv != null && ev > sv) it.e = ev;
+    if (FLOW_COLORS.some(c => c[0] && c[0] === x.c)) it.c = x.c; if (x.note) it.note = fstr(x.note, 2000);
+    if ((it.n || it.t) && it.s != null) o.items.push(it); });
+  return o;
+}
+const parseTlineAttr = s => { try { return cleanTline(JSON.parse(s || "{}")); } catch { return cleanTline({}); } };
+const tlineText = d => [d.title, ...d.items.flatMap(i => [i.g, i.t, i.n, i.note])].filter(Boolean).join(" ");
+const tfmt = v => (Math.round(v * 100) / 100).toFixed(2).replace(/0$/, "") + "s";
+function tlineTracks(d){ const groups = [], gmap = {};
+  d.items.filter(i => i.s != null).forEach(i => { const gk = i.g || "", tk = i.t || i.n || "?"; let g = gmap[gk]; if (!g) { g = gmap[gk] = { name: gk, tracks: [], tmap: {} }; groups.push(g); }
+    let tr = g.tmap[tk]; if (!tr) { tr = g.tmap[tk] = { name: tk, g: gk, items: [] }; g.tracks.push(tr); } tr.items.push(i); });
+  const tracks = groups.flatMap(g => g.tracks); tracks.forEach((t, k) => t.rank = k); return { groups, tracks }; }
+function mountTline(el, data, opt){
+  opt = opt || {}; el.classList.add("tl");
+  const { groups, tracks } = tlineTracks(data), maxT = Math.max(1, ...data.items.map(i => (i.e != null ? i.e : i.s || 0) + .2));
+  const st = { t: 0, zoom: 1, play: null, flow: !!opt.flow };
+  if (!tracks.length) { el.innerHTML = `<div class="gt-empty">빈 타임라인이에요. 편집에서 스테이트·노티파이를 넣어 보세요</div>`; return; }
+  const RH = 30, GH = 24;
+  const draw = () => {
+    const avail = Math.max(300, (el.clientWidth || 800) - 200), pps = Math.max(40, Math.min(800, avail / maxT)) * st.zoom, W = Math.ceil(maxT * pps) + 20;
+    const steps = [.05, .1, .25, .5, 1, 2, 5, 10, 30, 60], step = steps.find(x => x * pps >= 56) || 60;
+    let ticks = ""; for (let v = 0; v <= maxT + 1e-9; v = Math.round((v + step) * 1000) / 1000) ticks += `<div class="tl-tk" style="left:${v * pps}px">${tfmt(v)}</div>`;
+    let y = 0, left = "", rows = "";
+    groups.forEach(g => { if (g.name) { left += `<div class="tl-gh" style="height:${GH}px">${esc(g.name)}</div>`; rows += `<div class="tl-grow" style="top:${y}px;height:${GH}px"></div>`; y += GH; }
+      g.tracks.forEach(tr => { left += `<div class="tl-tn" style="height:${RH}px" title="위에 있을수록 우선"><span class="tl-rk">${tr.rank + 1}</span><span>${esc(tr.name)}</span></div>`;
+        rows += `<div class="tl-row" style="top:${y}px;height:${RH}px">${tr.items.map(i => { const tip = esc(`${i.n || tr.name} · ${tfmt(i.s)}${i.e != null ? " ~ " + tfmt(i.e) : " (노티파이)"}${i.note ? "\n" + i.note : ""}`);
+          return i.e != null ? `<div class="tl-st${i.c ? " c-" + i.c : ""}" data-ti="${esc(i.id)}" style="left:${i.s * pps}px;width:${Math.max(4, (i.e - i.s) * pps)}px" title="${tip}"><span>${esc(i.n || tr.name)}</span></div>`
+            : `<div class="tl-nt${i.c ? " c-" + i.c : ""}" data-ti="${esc(i.id)}" style="left:${i.s * pps}px" title="${tip}"><i></i><span>${esc(i.n)}</span></div>`; }).join("")}</div>`; y += RH; }); });
+    el.innerHTML = `<div class="fc-bar">${data.title ? `<b>${esc(data.title)}</b>` : ""}<span class="grow"></span>
+        <button type="button" data-tb="play" title="처음부터 실제 시간대로 흘려 보기">${st.play ? "⏸ 멈춤" : "▶ 재생"}</button><button type="button" data-tb="flow" class="${st.flow ? "on" : ""}" title="일어나는 순서대로 글로 보기">☰ 흐름</button>
+        <button type="button" data-tb="out" title="작게">−</button><button type="button" data-tb="in" title="크게">+</button></div>
+      <div class="tl-body"><div class="tl-left"><div class="tl-lh">트랙 <small>위가 우선</small></div>${left}</div>
+        <div class="tl-right"><div class="tl-w" style="width:${W}px"><div class="tl-ruler">${ticks}</div><div class="tl-rows" style="height:${y}px;background-size:${step * pps}px 100%">${rows}</div><div class="tl-head"><b></b></div></div></div></div>
+      <div class="tl-now"></div>${st.flow ? `<div class="tl-flow">${flowList()}</div>` : ""}`;
+    st.pps = pps; paintT();
+  };
+  const flowList = () => { const ev = [];
+    data.items.filter(i => i.s != null).forEach(i => { const tr = tracks.find(t => t.items.includes(i)), where = esc([tr.g, tr.name !== i.n ? tr.name : ""].filter(Boolean).join(" · "));
+      if (i.e != null) { ev.push({ t: i.s, k: 1, h: `<b class="tl-k st">▶ 시작</b> ${esc(i.n || tr.name)} <small>${where}</small>` }); ev.push({ t: i.e, k: 0, h: `<b class="tl-k en">■ 끝</b> ${esc(i.n || tr.name)} <small>${where}</small>` }); }
+      else ev.push({ t: i.s, k: 2, h: `<b class="tl-k nt">◆ 노티파이</b> ${esc(i.n)} <small>${where}</small>` }); });
+    ev.sort((a, b) => a.t - b.t || a.k - b.k);
+    return ev.map(x => `<div class="tl-ev" data-tt="${x.t}"><span class="tl-evt">${tfmt(x.t)}</span>${x.h}</div>`).join(""); };
+  const paintT = () => { const t = st.t, pps = st.pps; if (!pps) return; const hd = el.querySelector(".tl-head"); if (hd) { hd.style.left = t * pps + "px"; hd.querySelector("b").textContent = tfmt(t); }
+    const act = tracks.map(tr => ({ tr, it: tr.items.find(i => i.e != null && i.s <= t && t < i.e) })).filter(x => x.it), win = act[0];
+    const nts = data.items.filter(i => i.e == null && i.s != null && Math.abs(i.s - t) <= Math.max(.03, 6 / pps));
+    el.querySelectorAll("[data-ti]").forEach(b => { const id = b.dataset.ti; b.classList.toggle("on", act.some(x => x.it.id === id) || nts.some(i => i.id === id)); b.classList.toggle("win", !!win && win.it.id === id); });
+    el.querySelectorAll(".tl-ev").forEach(r => r.classList.toggle("past", +r.dataset.tt <= t + 1e-6));
+    const now = el.querySelector(".tl-now"); if (now) now.innerHTML = `<span class="tl-tt">⏱ ${tfmt(t)}</span>` + (win ? `<span>이기는 것 <b>${esc(win.it.n || win.tr.name)}</b> <small>${esc([win.tr.g, win.tr.name].filter(Boolean).join(" · "))}</small></span>` : `<span class="mut">켜진 스테이트 없음</span>`)
+      + (act.length > 1 ? `<span class="mut">같이 켜짐: ${act.slice(1).map(x => esc(x.it.n || x.tr.name)).join(", ")}</span>` : "") + (nts.length ? `<span class="tl-nn">◆ ${nts.map(i => esc(i.n)).join(", ")}</span>` : ""); };
+  const setT = v => { st.t = Math.max(0, Math.min(maxT, v)); paintT(); };
+  const stop = () => { if (st.play) { cancelAnimationFrame(st.play.raf); st.play = null; const b = el.querySelector('[data-tb="play"]'); if (b) b.textContent = "▶ 재생"; } };
+  el.addEventListener("click", e => { const b = e.target.closest("[data-tb]");
+    if (b) { const k = b.dataset.tb;
+      if (k === "play") { if (st.play) return stop(); if (st.t >= maxT - .01) st.t = 0; const t0 = performance.now() - st.t * 1000; b.textContent = "⏸ 멈춤";
+        const tick = now => { const v = (now - t0) / 1000; if (v >= maxT) { setT(maxT); stop(); return; } setT(v); st.play.raf = requestAnimationFrame(tick); }; st.play = { raf: requestAnimationFrame(tick) }; return; }
+      if (k === "flow") { st.flow = !st.flow; draw(); return; } if (k === "in") st.zoom = Math.min(8, st.zoom * 1.4); if (k === "out") st.zoom = Math.max(.3, st.zoom / 1.4); draw(); return; }
+    const ev = e.target.closest(".tl-ev"); if (ev) { stop(); setT(+ev.dataset.tt + 1e-4); return; }
+    const it = e.target.closest("[data-ti]"); if (it) { const i = data.items.find(x => x.id === it.dataset.ti); if (i) { stop(); setT(i.s + 1e-4); } } });
+  el.addEventListener("pointerdown", e => { const w = e.target.closest(".tl-w"); if (!w || e.target.closest("[data-ti]") || e.button) return; if (el.closest("#ed")) return; e.preventDefault(); stop();
+    const at = ev => setT((ev.clientX - w.getBoundingClientRect().left) / st.pps); at(e);
+    const mv = ev => at(ev), up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); }; addEventListener("pointermove", mv); addEventListener("pointerup", up); });
+  draw();
+}
+function prepTlineBlock(x){
+  x.contentEditable = "false"; x.innerHTML = "";
+  const v = document.createElement("div"); x.appendChild(v); mountTline(v, parseTlineAttr(x.getAttribute("data-tline")));
+  x.insertAdjacentHTML("afterbegin", `<div class="xbar" contenteditable="false"><button type="button" class="bdrag" data-bdrag title="끌어서 옮기기 (표 칸 안에도 넣을 수 있어요)">⠿ 옮기기</button><button type="button" class="btn sm primary fe-open" data-topen title="편집 (두 번 눌러도 돼요)">✎ 편집</button><button type="button" class="bdel" data-bdel title="이 블록 지우기 (골라서 Delete 키도 돼요)">🗑 지우기</button></div>`);
+}
+function openTlineEditor(block, isNew){
+  let data = parseTlineAttr(block.getAttribute("data-tline")); let dirty = false;
+  if (!data.items.length) data.items = [{ id: fuid(), g: "", t: "", n: "", s: 0, e: 1 }];
+  modal(`<header class="fe-hd"><h2>타임라인 편집</h2><div class="fe-tools"><input id="tlTitle" placeholder="제목 (선택)" value="${esc(data.title)}" style="width:220px"></div><span class="grow"></span><button class="btn subtle" data-te="cancel">취소</button><button class="btn primary" data-te="ok">적용</button></header>
+    <div class="ge-body"><div class="ge-tbl"><table><thead><tr><th></th><th>묶음 <small>(선택)</small></th><th>트랙 <small>같으면 한 줄</small></th><th>이름</th><th>시작 (초)</th><th>끝 (초) <small>비우면 ◆노티파이</small></th><th>색</th><th>설명</th><th></th></tr></thead><tbody id="tlRows"></tbody></table></div>
+    <div class="fe-row" style="margin-top:8px"><button class="btn sm" data-te="add">+ 스테이트</button><button class="btn sm" data-te="addn">+ 노티파이 ◆</button><small class="fe-mut">위쪽 트랙일수록 우선순위가 높아요(겹치면 위가 이김) · ↑↓로 순서 · 엑셀 표(묶음·트랙·이름·시작·끝·설명)를 이름 칸에 붙여 넣으면 한꺼번에</small></div>
+    <div class="ge-prev" id="tlPrev"></div></div>`, "xl");
+  const m = $("#scrim .modal"), tb = $("#tlRows"), prev = $("#tlPrev"); m.classList.add("lock");
+  const preview = () => { data.title = $("#tlTitle").value; prev.innerHTML = ""; const v = document.createElement("div"); prev.appendChild(v); mountTline(v, cleanTline(data), { flow: true }); };
+  const rows = () => { tb.innerHTML = data.items.map((i, k) => `<tr data-k="${k}"><td class="mv"><button class="ibtn" data-mv="-1" title="위로 (우선순위 올리기)">↑</button><button class="ibtn" data-mv="1" title="아래로">↓</button></td>
+      <td><input data-f="g" value="${esc(i.g || "")}" style="width:110px" placeholder="최상위 연출"></td><td><input data-f="t" value="${esc(i.t || "")}" style="width:130px" placeholder="Lock On Camera"></td>
+      <td><input data-f="n" value="${esc(i.n || "")}" style="width:150px"></td><td><input data-f="s" inputmode="decimal" value="${i.s != null ? i.s : ""}" style="width:70px"></td>
+      <td><input data-f="e" inputmode="decimal" value="${i.e != null ? i.e : ""}" style="width:70px" placeholder="◆"></td>
+      <td><select data-f="c">${FLOW_COLORS.map(([c, l]) => `<option value="${c}"${(i.c || "") === c ? " selected" : ""}>${l}</option>`).join("")}</select></td>
+      <td><input data-f="note" value="${esc(i.note || "")}" style="width:170px"></td><td><button class="ibtn" data-del title="줄 삭제">✕</button></td></tr>`).join(""); };
+  tb.addEventListener("input", e => { const tr = e.target.closest("tr"), f = e.target.dataset.f; if (!tr || !f) return; const i = data.items[+tr.dataset.k]; dirty = true; const v = e.target.value;
+    if (f === "s" || f === "e") { const n = tnum(v); if (n == null) delete i[f]; else i[f] = n; } else if (v === "") delete i[f]; else i[f] = v; preview(); });
+  tb.addEventListener("click", e => { const tr = e.target.closest("tr"); if (!tr) return; const k = +tr.dataset.k;
+    if (e.target.closest("[data-del]")) { data.items.splice(k, 1); dirty = true; rows(); preview(); }
+    const mv = e.target.closest("[data-mv]"); if (mv) { const j = k + +mv.dataset.mv; if (j < 0 || j >= data.items.length) return; [data.items[k], data.items[j]] = [data.items[j], data.items[k]]; dirty = true; rows(); preview(); } });
+  tb.addEventListener("paste", e => { const t = e.clipboardData.getData("text/plain"); if (!t || !/\t/.test(t)) return; e.preventDefault();
+    t.trim().split(/\r?\n/).forEach(line => { const c = line.split("\t"); const it = { id: fuid(), g: (c[0] || "").trim(), t: (c[1] || "").trim(), n: (c[2] || "").trim(), note: (c[5] || "").trim() }; const sv = tnum(c[3]), ev = tnum(c[4]); if (sv != null) it.s = sv; if (ev != null) it.e = ev; data.items.push(it); });
+    data.items = data.items.filter(i => i.n || i.t); dirty = true; rows(); preview(); });
+  $("#tlTitle").oninput = () => { dirty = true; preview(); };
+  const add = note => { const last = data.items[data.items.length - 1], s = last ? (last.e != null ? last.e : (last.s || 0)) : 0; data.items.push(note ? { id: fuid(), g: last ? last.g : "", t: "Notify", n: "", s } : { id: fuid(), g: last ? last.g : "", t: "", n: "", s, e: Math.round((s + 1) * 1000) / 1000 }); dirty = true; rows(); preview(); const ins = tb.querySelectorAll('[data-f="n"]'); ins[ins.length - 1].focus(); };
+  m.querySelector(".fe-hd").onclick = e => { const b = e.target.closest("[data-te]"); if (!b) return;
+    if (b.dataset.te === "ok") { if (!isNew) snapNow(); data.title = $("#tlTitle").value; block.setAttribute("data-tline", JSON.stringify(cleanTline(data))); closeModal(); prepTlineBlock(block); if (ed) ed.focus(); toast("타임라인을 넣었어요 — 페이지를 업데이트해야 저장돼요"); }
+    if (b.dataset.te === "cancel") { const close = () => { closeModal(); if (isNew) block.remove(); }; if (!dirty) return close();
+      const box = document.createElement("div"); box.className = "fe-text"; box.innerHTML = `<div class="fe-text-in" style="width:min(420px,100%)"><b>바꾼 내용을 버릴까요?</b><div class="fe-row" style="margin-top:14px"><span class="grow"></span><button class="btn subtle" data-t="x">계속 편집</button><button class="btn danger" data-t="ok">버리기</button></div></div>`;
+      m.appendChild(box); box.querySelector('[data-t="x"]').onclick = () => box.remove(); box.querySelector('[data-t="ok"]').onclick = close; } };
+  m.querySelector('[data-te="add"]').onclick = () => add(false); m.querySelector('[data-te="addn"]').onclick = () => add(true);
+  m.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); const t = m.querySelector(".fe-text"); if (t) t.remove(); else m.querySelector('[data-te="cancel"]').click(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); m.querySelector('[data-te="ok"]').click(); } });
+  rows(); preview();
+}
+
 function prepGanttBlock(x){
   x.contentEditable = "false"; x.innerHTML = "";
   const v = document.createElement("div"); x.appendChild(v); mountGantt(v, parseGanttAttr(x.getAttribute("data-gantt")));
@@ -2436,7 +2579,7 @@ function setLineHeight(cls){ const bs = blocksInSel(); if (!bs.length) return; s
 /* 옵션 패널·차트 블록을 끌어서 옮기기 — 표 칸에 놓으면 칸 안으로, 아니면 줄 사이로 */
 function startBlockDrag(e, block){
   e.preventDefault(); e.stopPropagation();
-  const ghost = document.createElement("div"); ghost.className = "bd-ghost"; ghost.textContent = "⠿ " + (block.classList.contains("opts") ? "옵션 패널" : block.classList.contains("flow") ? "플로우차트" : "간트 차트");
+  const ghost = document.createElement("div"); ghost.className = "bd-ghost"; ghost.textContent = "⠿ " + (block.classList.contains("tline") ? "타임라인" : block.classList.contains("opts") ? "옵션 패널" : block.classList.contains("flow") ? "플로우차트" : "간트 차트");
   const line = document.createElement("div"); line.className = "bd-line"; document.body.append(ghost, line);
   block.classList.add("bd-src"); let tgt = null;
   const clear = () => { ed.querySelectorAll(".bd-cell").forEach(c => c.classList.remove("bd-cell")); line.style.display = "none"; };
@@ -2444,7 +2587,7 @@ function startBlockDrag(e, block){
     ghost.style.left = ev.clientX + 12 + "px"; ghost.style.top = ev.clientY + 12 + "px"; clear(); tgt = null;
     const el = document.elementFromPoint(ev.clientX, ev.clientY); if (!el || !ed.contains(el) || block.contains(el)) return;
     const cell = el.closest("td,th");
-    if (cell && ed.contains(cell) && !cell.closest(".opts,.flow,.gantt")) { cell.classList.add("bd-cell"); tgt = { cell }; return; }
+    if (cell && ed.contains(cell) && !cell.closest(".opts,.flow,.gantt,.tline")) { cell.classList.add("bd-cell"); tgt = { cell }; return; }
     let b = el; while (b && b.parentNode && b.parentNode !== ed && !(b.parentNode.nodeType === 1 && b.parentNode.matches("div.col,div.xbody,div.panel"))) b = b.parentNode;
     if (!b || b.nodeType !== 1 || b === ed || b === block) return; const r = b.getBoundingClientRect(), after = ev.clientY > r.top + r.height / 2;
     tgt = { b, after }; Object.assign(line.style, { display: "block", left: r.left + "px", width: r.width + "px", top: (after ? r.bottom : r.top) - 1 + scrollY + "px" });
@@ -2454,7 +2597,7 @@ function startBlockDrag(e, block){
     if (tgt.cell) { const c = tgt.cell; if (!c.textContent.replace(/[\s ​]/g, "") && !c.querySelector("img,video,div,table,ul,ol")) c.innerHTML = ""; c.appendChild(block); }
     else tgt.after ? tgt.b.after(block) : tgt.b.before(block);
     if (from && from !== ed && /^T[DH]$/.test(from.nodeName) && !from.childNodes.length) from.innerHTML = "<br>";
-    if (!ed.lastElementChild || ed.lastElementChild !== ed.lastChild || ed.lastElementChild.matches("div.opts,div.flow,div.gantt,table")) { const p = document.createElement("p"); p.innerHTML = "<br>"; ed.appendChild(p); }
+    if (!ed.lastElementChild || ed.lastElementChild !== ed.lastChild || ed.lastElementChild.matches("div.opts,div.flow,div.gantt,div.tline,table")) { const p = document.createElement("p"); p.innerHTML = "<br>"; ed.appendChild(p); }
   };
   addEventListener("pointermove", move); addEventListener("pointerup", up); move(e);
 }
@@ -2464,7 +2607,7 @@ function panelKeys(e){
   if (e.isComposing || (e.key !== "Backspace" && e.key !== "Delete")) return false;
   const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return false;
   const n = s.anchorNode, pan = n && (n.nodeType === 1 ? n : n.parentElement).closest("div.panel"); if (!pan || !ed.contains(pan)) return false;
-  const empty = !pan.textContent.replace(/[\s\u00a0\u200b]/g, "") && !pan.querySelector("img,video,time,span.status,div.opts,div.flow,div.gantt,table");
+  const empty = !pan.textContent.replace(/[\s\u00a0\u200b]/g, "") && !pan.querySelector("img,video,time,span.status,div.opts,div.flow,div.gantt,div.tline,table");
   const r = document.createRange(); r.setStart(pan, 0); r.setEnd(s.anchorNode, s.anchorOffset);
   const atStart = !r.toString().replace(/[\u200b]/g, "").length;
   if (!empty && !(e.key === "Backspace" && atStart)) return false;
@@ -2476,7 +2619,7 @@ function panelKeys(e){
 
 /* 표 칸 경계를 끌어서 칸 너비 바꾸기 — 첫 줄 칸에 width="%"로 저장 */
 function colEdgeAt(e){
-  const cell = e.target.closest && e.target.closest("td,th"); if (!cell || !ed.contains(cell) || cell.closest(".opts,.flow,.gantt,.ifig")) return null;
+  const cell = e.target.closest && e.target.closest("td,th"); if (!cell || !ed.contains(cell) || cell.closest(".opts,.flow,.gantt,.tline,.ifig")) return null;
   const tb = cell.closest("table"), r = cell.getBoundingClientRect(); let x = null;
   if (Math.abs(e.clientX - r.right) <= 5) x = r.right; else if (Math.abs(e.clientX - r.left) <= 5) x = r.left; if (x === null) return null;
   const first = tb.rows[0]; if (!first) return null; const cells = [...first.cells];
@@ -2503,7 +2646,7 @@ function wireColResize(){
 function optsFromRange(rg){
   /* 고른 범위를 줄 목록으로 펴기: 목록이 아닌 줄 = 이름 후보, 목록 줄 = 속성 (목록 속 문단·div로 들어간 줄도 찾음) */
   const txt = el => (el.textContent || "").replace(/[​]/g, "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
-  const lines = [], SKIP = "div.opts,div.flow,div.gantt,table,figure,pre,.toc,.include";
+  const lines = [], SKIP = "div.opts,div.flow,div.gantt,div.tline,table,figure,pre,.toc,.include";
   const isBlockEl = x => x.nodeType === 1 && /^(P|H[1-6]|DIV|UL|OL|BLOCKQUOTE|TABLE|FIGURE|PRE)$/.test(x.tagName);
   const walk = (node, depth, pin) => { [...node.children].forEach(x => {
     if (x.matches(SKIP)) return;
@@ -2536,7 +2679,7 @@ function optsFromRange(rg){
 /* 옵션 패널·플로우·간트 블록: 고르기 / 지우기 / 편집 열기 */
 let xSel = null;
 function selXBlock(b){ if (xSel && xSel !== b) xSel.classList.remove("xsel"); xSel = b; if (b) { b.classList.add("xsel"); const s = getSelection(); s.removeAllRanges(); } }
-function openXEditor(b){ b.classList.contains("opts") ? openOptsEditor(b) : b.classList.contains("flow") ? openFlowEditor(b) : openGanttEditor(b); }
+function openXEditor(b){ b.classList.contains("opts") ? openOptsEditor(b) : b.classList.contains("flow") ? openFlowEditor(b) : b.classList.contains("tline") ? openTlineEditor(b) : openGanttEditor(b); }
 function delXBlock(b){ snapNow(); const nx = b.nextElementSibling, pv = b.previousElementSibling, box = b.parentNode; b.remove(); if (xSel === b) xSel = null;
   if (box && /^T[DH]$/.test(box.nodeName) && !box.childNodes.length) box.innerHTML = "<br>";
   const t = nx && nx.matches("p,h1,h2,h3,h4,h5,h6") ? nx : pv && pv.matches("p,h1,h2,h3,h4,h5,h6") ? pv : null;
@@ -2554,7 +2697,7 @@ function xBlockKeys(e){
   if (e.key !== "Backspace" && e.key !== "Delete") return false;
   const s = getSelection(); if (!s.rangeCount) return false; const r = s.getRangeAt(0);
   if (!s.isCollapsed) { /* 드래그로 고른 범위에 블록이 있으면 같이 지우기 */
-    const hit = [...ed.querySelectorAll("div.opts,div.flow,div.gantt")].filter(b => r.intersectsNode(b)); if (!hit.length) return false;
+    const hit = [...ed.querySelectorAll("div.opts,div.flow,div.gantt,div.tline")].filter(b => r.intersectsNode(b)); if (!hit.length) return false;
     e.preventDefault(); snapNow(); const sc = r.startContainer, so = r.startOffset;
     hit.forEach(b => b.remove()); try { if (!s.isCollapsed && s.rangeCount && !s.getRangeAt(0).collapsed) document.execCommand("delete"); } catch {}
     if (!ed.textContent.trim() && !ed.querySelector("img,video,table,hr,div")) { ed.innerHTML = "<p><br></p>"; caretIn(ed.firstChild); }
@@ -2564,7 +2707,7 @@ function xBlockKeys(e){
   const pre = document.createRange(); pre.setStart(blk, 0); pre.setEnd(r.startContainer, r.startOffset);
   const post = document.createRange(); post.setStart(r.startContainer, r.startOffset); post.setEnd(blk, blk.childNodes.length);
   const nb = e.key === "Backspace" ? (!pre.toString().replace(/​/g, "") && blk.previousElementSibling) : (!post.toString().replace(/​/g, "") && blk.nextElementSibling);
-  if (nb && nb.matches("div.opts,div.flow,div.gantt")) { e.preventDefault(); if (!blk.textContent.replace(/[\s ​]/g, "") && !blk.querySelector("img,video,span,time") && e.key === "Backspace") { snapNow(); blk.remove(); } selXBlock(nb); return true; }
+  if (nb && nb.matches("div.opts,div.flow,div.gantt,div.tline")) { e.preventDefault(); if (!blk.textContent.replace(/[\s ​]/g, "") && !blk.querySelector("img,video,span,time") && e.key === "Backspace") { snapNow(); blk.remove(); } selXBlock(nb); return true; }
   return false;
 }
 
@@ -2663,7 +2806,7 @@ document.addEventListener("mouseover", e => { const k = e.target.closest(".rcard
 function markQuotes(list){ /* 본문에서 인용된 글을 찾아 밑줄 (보기 화면만, 저장 안 됨) */
   const d = $("#pDoc"); if (!d) return; d.querySelectorAll("mark.cqm").forEach(m => m.replaceWith(...m.childNodes)); d.normalize();
   list.filter(c => c.quote && !c.parent).forEach(c => {
-    const nodes = [], walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) if (!n.parentElement.closest(".opts,.flow,.gantt,.toc")) nodes.push(n);
+    const nodes = [], walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) if (!n.parentElement.closest(".opts,.flow,.gantt,.tline,.toc")) nodes.push(n);
     let flat = "", map = []; nodes.forEach((tn, k) => { for (let o = 0; o < tn.data.length; o++) if (!/\s/.test(tn.data[o])) { flat += tn.data[o]; map.push([k, o]); } });
     const q = c.quote.replace(/\s+/g, ""), at = q ? flat.indexOf(q) : -1; if (at < 0) return;
     const [sk, so] = map[at], [ek, eo] = map[at + q.length - 1];
@@ -3133,7 +3276,7 @@ function wireEditor(id, isNew){
     else if (a === "hlm") { saveSel(); showMenu([{ head: "형광펜 색" }, ...HL.map(([k, l]) => ({ label: l, run: () => { hlLast = k; try { localStorage.setItem("wiki-hl", k); } catch {} paintHlBtn(); restoreSel(); snapNow(); toggleMark(k); ed.focus(); } })), "-", { label: "형광펜 지우기", run: () => { restoreSel(); snapNow(); toggleMark(null); ed.focus(); } }], btn); }
     else if (a === "keys") showKeys();
     else if (a === "more") { const rect = btn;
-      showMenu([{ head: "더 넣기 (/ 메뉴에도 있어요)" }, ...[["접기", "expand"], ["상태", "status"], ["날짜", "date"], ["결정", "decision"], ["목차", "toc"], ["2단 레이아웃", "layout2"], ["3단 레이아웃", "layout3"], ["페이지 불러오기", "include"], ["플로우차트", "flow"], ["간트 차트", "gantt"], ["옵션 패널", "opts"], ["나란히 놓기", "side"], ["이모지", "emoji"]]
+      showMenu([{ head: "더 넣기 (/ 메뉴에도 있어요)" }, ...[["접기", "expand"], ["상태", "status"], ["날짜", "date"], ["결정", "decision"], ["목차", "toc"], ["2단 레이아웃", "layout2"], ["3단 레이아웃", "layout3"], ["페이지 불러오기", "include"], ["플로우차트", "flow"], ["간트 차트", "gantt"], ["타임라인 (몽타주)", "tline"], ["옵션 패널", "opts"], ["나란히 놓기", "side"], ["이모지", "emoji"]]
         .map(([l, k]) => ({ label: l, run: () => { restoreSel(); insertKind(k); } }))], rect); }
     else if (a === "check") { const ul = document.createElement("ul"); ul.className = "check"; ul.innerHTML = "<li><br></li>"; insertBlock(ul, ul.firstChild); }
     else if (a === "quote") document.execCommand("formatBlock", false, "<blockquote>");
@@ -3210,13 +3353,13 @@ function wireEditor(id, isNew){
   ed.addEventListener("input", e => richInput(e, true));
 ;
   wireColResize();
-  ed.addEventListener("pointerdown", e => { const h = e.target.closest("[data-bdrag]"); if (h && ed.contains(h)) startBlockDrag(e, h.closest("div.opts,div.flow,div.gantt")); }, true);
-  ed.addEventListener("dblclick", e => { const xb = e.target.closest("div.opts,div.flow,div.gantt"); if (xb && ed.contains(xb) && !e.target.closest("button")) { selXBlock(null); openXEditor(xb); } });
+  ed.addEventListener("pointerdown", e => { const h = e.target.closest("[data-bdrag]"); if (h && ed.contains(h)) startBlockDrag(e, h.closest("div.opts,div.flow,div.gantt,div.tline")); }, true);
+  ed.addEventListener("dblclick", e => { const xb = e.target.closest("div.opts,div.flow,div.gantt,div.tline"); if (xb && ed.contains(xb) && !e.target.closest("button")) { selXBlock(null); openXEditor(xb); } });
   ed.addEventListener("click", e => {
     if (e.target.closest("[data-bdrag]")) { e.preventDefault(); return; }
-    const xb = e.target.closest("div.opts,div.flow,div.gantt"); if (xb && ed.contains(xb)) { /* 한 번 누르면 고르기(Delete로 지우기), 편집 단추나 두 번 누르면 편집 */
+    const xb = e.target.closest("div.opts,div.flow,div.gantt,div.tline"); if (xb && ed.contains(xb)) { /* 한 번 누르면 고르기(Delete로 지우기), 편집 단추나 두 번 누르면 편집 */
       if (e.target.closest("[data-bdel]")) { delXBlock(xb); return; }
-      if (e.target.closest("[data-oopen],[data-fopen],[data-gopen]")) { selXBlock(null); openXEditor(xb); return; }
+      if (e.target.closest("[data-oopen],[data-fopen],[data-gopen],[data-topen]")) { selXBlock(null); openXEditor(xb); return; }
       if (e.target.closest("tr.hasd,.fc-bar,.gt-bar-top,[data-gi],.fc-tip")) return;
       selXBlock(xb); return; }
     selXBlock(null);
@@ -3343,7 +3486,7 @@ function openSlash(node, off, kind){
 const SLASH = [["제목 1", "h1", "heading"], ["제목 2", "h2", "heading"], ["제목 3", "h3", "heading"], ["제목 4", "h4", "heading"], ["제목 5", "h5", "heading"], ["제목 6", "h6", "heading"],
   ["표", "table", "table 테이블"], ["이미지·영상", "image", "image media 그림 사진"], ["할 일", "check", "action task 체크"], ["결정", "decision", "decision"],
   ["날짜", "date", "date"], ["상태", "status", "status lozenge 배지"], ["접기", "expand", "expand 펼치기 토글"], ["목차", "toc", "toc contents"],
-  ["2단 레이아웃", "layout2", "layout column 단 칼럼"], ["3단 레이아웃", "layout3", "layout column 단 칼럼"], ["페이지 불러오기", "include", "include excerpt 발췌"], ["옵션 패널", "opts", "options option inspector 옵션 설정창 파라미터"], ["나란히 놓기", "side", "side row 나란히 옆에 옆으로"], ["플로우차트", "flow", "flowchart chart diagram 순서도 흐름도 차트"], ["간트 차트", "gantt", "gantt timeline schedule 일정 차트"], ["이모지", "emoji", "emoji"],
+  ["2단 레이아웃", "layout2", "layout column 단 칼럼"], ["3단 레이아웃", "layout3", "layout column 단 칼럼"], ["페이지 불러오기", "include", "include excerpt 발췌"], ["옵션 패널", "opts", "options option inspector 옵션 설정창 파라미터"], ["나란히 놓기", "side", "side row 나란히 옆에 옆으로"], ["플로우차트", "flow", "flowchart chart diagram 순서도 흐름도 차트"], ["간트 차트", "gantt", "gantt schedule 일정 차트"], ["타임라인 (몽타주)", "tline", "timeline montage notify state 타임라인 몽타주 노티파이 스테이트 시퀀스 흐름 순서 카메라"], ["이모지", "emoji", "emoji"],
   ["정보 패널", "p-info", "panel info"], ["메모 패널", "p-note", "panel note"], ["주의 패널", "p-warn", "panel warning"], ["성공 패널", "p-ok", "panel success"], ["오류 패널", "p-err", "panel error"],
   ["코드 블록", "pre", "code"], ["인용", "quote", "quote"], ["구분선", "hr", "divider rule"], ["글머리 목록", "ul", "bullet list"], ["번호 목록", "ol", "numbered list"], ["페이지 링크", "plink", "link page"]];
 function pickQuery(){
@@ -3416,6 +3559,7 @@ function insertKind(k){
     const got = rg ? optsFromRange(rg) : null; if (rg) { const r = rg.cloneRange(); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); saveSel(); }
     const x = document.createElement("div"); x.className = "opts"; x.setAttribute("data-opts", got ? JSON.stringify(got) : "{}"); insertBlock(x); openOptsEditor(x, true); }
   else if (k === "side") { const el = document.createElement("div"); el.className = "cols c2 fit"; el.innerHTML = `<div class="col"><p><br></p></div><div class="col"><p><br></p></div>`; insertBlock(el, el.querySelector("p")); }
+  else if (k === "tline") { const x = document.createElement("div"); x.className = "tline"; x.setAttribute("data-tline", "{}"); insertBlock(x); openTlineEditor(x, true); }
   else if (k === "flow" || k === "gantt") { const x = document.createElement("div"); x.className = k; x.setAttribute("data-" + k, "{}"); insertBlock(x); k === "flow" ? openFlowEditor(x, true) : openGanttEditor(x, true); }
   else if (k === "emoji") { document.execCommand("insertText", false, " :"); const s = getSelection(); openSlash(s.anchorNode, s.anchorOffset, "emoji"); }
   else if (k.startsWith("p-")) { const b = curBlock(); const d = document.createElement("div"); d.className = "panel " + k.slice(2); const p = document.createElement("p"); p.innerHTML = b && b.textContent.trim() ? b.innerHTML : "<br>"; d.appendChild(p);

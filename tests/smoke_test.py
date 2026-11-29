@@ -832,6 +832,23 @@ with sync_playwright() as p:
     if pg.locator('[data-fe="cancel"]').count(): pg.click('[data-fe="cancel"]'); pg.wait_for_timeout(150)
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 51) 타임라인(몽타주): 엑셀 붙여 넣기·트랙 묶음·재생 헤드 옮기면 이기는 것·흐름 목록·저장
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "카메라 흐름"); pg.click("#ed")
+    pg.evaluate("insertKind('tline')"); pg.wait_for_timeout(300)
+    rows_t = "최상위\tLevel Sequence\t보스 연출\t2\t3.5\t\n상태\tLock On\t락온\t0.8\t2.6\t\n베이스\tBattle\t전투 캠\t0\t5\t\n노티파이\tNotify\tHit\t1.2\t\t"
+    pg.evaluate("t => { const inp = document.querySelector('#tlRows [data-f=\"n\"]'); const dt = new DataTransfer(); dt.setData('text/plain', t); inp.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true })); }", rows_t)
+    pg.wait_for_timeout(200); nrows = pg.locator("#tlRows tr").count()
+    pg.click('[data-te="ok"]'); pg.wait_for_timeout(200); pg.click("#edSave"); pg.wait_for_timeout(500)
+    tracks = pg.locator("#pDoc .tl-tn").count(); notes = pg.locator("#pDoc .tl-nt").count()
+    w = pg.locator("#pDoc .tl-w").bounding_box(); pps = pg.evaluate("(() => { const s = document.querySelector('#pDoc .tl-st'); return null; })()")
+    pg.evaluate("(() => {})()")
+    # 2.2초 근처로 헤드 옮기기: 눈금 2.0s 위치 이용
+    tk = pg.locator("#pDoc .tl-tk", has_text="2.0s").bounding_box() if pg.locator("#pDoc .tl-tk", has_text="2.0s").count() else pg.locator("#pDoc .tl-tk", has_text="2s").bounding_box()
+    pg.mouse.click(tk["x"] + 8, w["y"] + 60); pg.wait_for_timeout(150)
+    now = pg.locator("#pDoc .tl-now").inner_text()
+    pg.click('#pDoc [data-tb="flow"]'); pg.wait_for_timeout(100); evs = pg.locator("#pDoc .tl-ev").count()
+    check("타임라인: 붙여 넣기·트랙 4줄·노티파이·헤드 옮기면 이기는 것(보스 연출)·흐름 목록", nrows == 4 and tracks == 4 and notes == 1 and "보스 연출" in now and "락온" in now and evs == 7, f"{nrows},{tracks},{notes},{now},{evs}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
