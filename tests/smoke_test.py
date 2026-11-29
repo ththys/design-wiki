@@ -797,6 +797,24 @@ with sync_playwright() as p:
     if pg.locator('.fe-text [data-t="ok"]').count(): pg.click('.fe-text [data-t="ok"]'); pg.wait_for_timeout(150)
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 49) 플로우 편집기: 빈 곳 끌어 네모로 여러 개 고르기·한꺼번에 색·삭제 / 긴 제목은 상자 안에서 줄바꿈
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "여러 개 고르기"); pg.click("#ed")
+    fd = {"dir": "v", "nodes": [{"id": "s", "t": "시작"}, {"id": "a", "t": "가"}, {"id": "b", "t": "나"}, {"id": "c", "t": "Addtive(HitboneCurveVeryLongName)"}], "edges": [{"a": "s", "b": "a"}, {"a": "s", "b": "b"}, {"a": "s", "b": "c"}]}
+    pg.evaluate("d => { const x = document.createElement('div'); x.className = 'flow'; x.setAttribute('data-flow', JSON.stringify(d)); const e = document.querySelector('#ed'); e.innerHTML = ''; e.appendChild(x); prepEditor(e); openFlowEditor(x); }", fd)
+    pg.wait_for_timeout(400)
+    fits = pg.evaluate("(() => { const n = document.querySelector('#feCanvas .fc-node[data-id=\"c\"]'), t = n.querySelector('.fc-t'); return t.scrollWidth <= n.clientWidth; })()")
+    ba = pg.locator('#feCanvas .fc-node[data-id="a"]').bounding_box(); bb = pg.locator('#feCanvas .fc-node[data-id="b"]').bounding_box()
+    pg.mouse.move(ba["x"] - 12, ba["y"] - 12); pg.mouse.down(); pg.mouse.move(bb["x"] + bb["width"] + 6, bb["y"] + bb["height"] + 12, steps=8); pg.mouse.up(); pg.wait_for_timeout(150)
+    multi = pg.locator("#feSide", has_text="상자 2개 고름").count() == 1 and pg.locator("#feCanvas .fc-node.on").count() == 2
+    pg.click('#feSide [data-mc="green"]'); pg.wait_for_timeout(100); green = pg.locator("#feCanvas .fc-node.c-green").count() == 2
+    pg.locator('#feCanvas .fc-node[data-id="c"]').click(modifiers=["Shift"]); pg.wait_for_timeout(80); three = pg.locator("#feSide", has_text="상자 3개 고름").count() == 1
+    pg.keyboard.press("Delete"); pg.wait_for_timeout(100); left = pg.locator("#feCanvas .fc-node").count() == 1
+    check("플로우 편집기: 네모로 여러 개 고르기·색 한꺼번에·Shift+클릭 더하기·Delete / 긴 제목 줄바꿈", fits and multi and green and three and left, f"{fits},{multi},{green},{three},{left}")
+    pg.click('[data-fe="cancel"]'); pg.wait_for_timeout(150)
+    if pg.locator('.fe-text [data-t="ok"]').count(): pg.click('.fe-text [data-t="ok"]'); pg.wait_for_timeout(150)
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

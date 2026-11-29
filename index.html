@@ -417,6 +417,10 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fe-canvas .fc-scroll{max-height:none!important;flex:1 1 auto;min-height:0;height:100%;cursor:grab}
 .fe-canvas .fc.panning .fc-scroll{cursor:grabbing;user-select:none} .fe-canvas .fc-node{cursor:pointer}
 .fe-zoom{min-width:52px}
+.fc-t{overflow-wrap:anywhere;word-break:keep-all} .fc-long .fc-t{font-size:12px} .fc-long2 .fc-t{font-size:11px;line-height:1.3}
+.fe-canvas .fc-scroll{cursor:default} .fe-canvas.space-pan .fc-scroll{cursor:grab}
+.fc-marq{position:absolute;z-index:15;border:1px dashed var(--brand);background:rgba(76,154,255,.12);pointer-events:none}
+.fc-node.marq{border-color:var(--brand);box-shadow:0 0 0 2px rgba(76,154,255,.35)}
 .fc-e.side .ln{stroke-dasharray:5 4}
 .fc-node.fc-dragging{opacity:.75;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:none}
 .fc-node.rb{box-shadow:-4px 0 0 var(--brand)} .fc-node.ra{box-shadow:4px 0 0 var(--brand)}
@@ -1365,7 +1369,8 @@ function flowNodeHTML(n, opt){
   const sh = n.s || "proc", hasLink = n.lp ? !!byId(n.lp) : !!n.lu;
   const tags = (n.tags || []).map(t => `<span>#${esc(t)}</span>`).join(" ");
   const showD = n.d && sh !== "dec";
-  return `<div class="fc-node sh-${sh}${n.c ? " c-" + n.c : ""}${n._m ? " fc-merged" : ""}" data-id="${esc(n.id)}">${FLOW_SVG[sh] || ""}<div class="fc-in">
+  const tt = n.t || "", longW = Math.max(0, ...tt.split(/\s+/).map(w => w.length)), lg = tt.length > 22 || longW > 16 ? " fc-long2" : tt.length > 14 || longW > 11 ? " fc-long" : "";
+  return `<div class="fc-node sh-${sh}${n.c ? " c-" + n.c : ""}${n._m ? " fc-merged" : ""}${lg}" data-id="${esc(n.id)}">${FLOW_SVG[sh] || ""}<div class="fc-in">
     <div class="fc-t">${esc(n.t || "제목 없음")}${n.sub ? ` <small>${esc(n.sub)}</small>` : ""}${hasLink ? `<i class="fc-ic fc-lk" title="${opt.edit ? "링크 있음" : "눌러서 링크 열기"}">↗</i>` : ""}${n.note && !opt.all ? `<i class="fc-ic" title="부연 설명 있음">ⓘ</i>` : ""}</div>
     ${showD ? `<div class="fc-d">${esc(n.d)}</div>` : ""}${tags ? `<div class="fc-tags">${tags}</div>` : ""}${opt.all && (n.note || (sh === "dec" && n.d)) ? `<div class="fc-note">${esc([sh === "dec" ? n.d : "", n.note].filter(Boolean).join("\n"))}</div>` : ""}</div>
     ${opt.edit ? `<span class="fc-port" title="끌어서 다른 상자에 놓으면 연결"></span>` : ""}${opt.canFold ? `<button type="button" class="fc-fold${opt.folded ? " on" : ""}" data-fold="${esc(n.id)}" title="${opt.folded ? "펼치기" : "아래 가지 접기"}">${opt.folded ? "+" + opt.hidden : "−"}</button>` : ""}${opt.sub ? `<button type="button" class="fc-mg${opt.merged ? " on" : ""}" data-mg="${esc(n.id)}" title="${opt.merged ? "이어 붙인 플로우 접기" : "연결된 페이지의 플로우차트를 여기 이어 붙여 보기"}">${opt.merged ? "⊖ 접기" : "⊕ 이어 보기"}</button>` : ""}</div>`;
@@ -1444,6 +1449,7 @@ function mountFlow(el, data, opt){
     stage.querySelectorAll(".fc-node").forEach(x => x.classList.remove("on", "dim", "hi")); stage.querySelectorAll(".fc-e,.fc-el").forEach(x => x.classList.remove("on", "dim", "hi"));
     st.L.edges.forEach((x, i) => { const ln = stage.querySelector(`.fc-e[data-ei="${i}"] .ln`); if (ln) ln.setAttribute("marker-end", `url(#fa-${x.e.c || "n"})`); });
     if (!sel) return;
+    if (sel.nodes) { sel.nodes.forEach(id => { const nd = stage.querySelector(`.fc-node[data-id="${CSS.escape(id)}"]`); if (nd) nd.classList.add("on"); }); return; }
     if (sel.node) { const nd = stage.querySelector(`.fc-node[data-id="${CSS.escape(sel.node)}"]`); if (nd) nd.classList.add("on"); if (opt.edit) return;
       const r = related(sel.node);
       stage.querySelectorAll(".fc-node").forEach(x => x.classList.add(r.all.has(x.dataset.id) ? "hi" : "dim"));
@@ -1478,7 +1484,7 @@ function mountFlow(el, data, opt){
     const go = e.target.closest("[data-go]"); if (go) { const n = nodeOf(go.dataset.go); if (n) openFlowLink(n); return; }
     if (e.target.closest(".fc-tip")) return;
     const nd = e.target.closest(".fc-node"), eg = e.target.closest("[data-ei]");
-    if (opt.edit) { if (nd) opt.onNode(nd.dataset.id); else if (eg) opt.onEdge(+eg.dataset.ei, st.L.edges[+eg.dataset.ei].e); else if (e.target.closest(".fc-scroll")) opt.onBlank(); return; }
+    if (opt.edit) { if (nd) opt.onNode(nd.dataset.id, e.shiftKey || e.ctrlKey || e.metaKey); else if (eg) opt.onEdge(+eg.dataset.ei, st.L.edges[+eg.dataset.ei].e); else if (e.target.closest(".fc-scroll")) opt.onBlank(); return; }
     if (nd) { const id = nd.dataset.id, n = nodeOf(id);
       if (n && (n.lp || n.lu) && (e.ctrlKey || e.metaKey || e.target.closest(".fc-lk"))) { openFlowLink(n); return; }
       if (st.sel && st.sel.node === id) { st.sel = null; st.pins.delete(id); } else { st.sel = { node: id }; if (n && hasTip(n)) st.pins.add(id); }
@@ -1528,7 +1534,19 @@ function mountFlow(el, data, opt){
       const z = Math.max(.25, Math.min(2, +(z0 * (e.deltaY < 0 ? 1.1 : 1 / 1.1)).toFixed(3))); if (z === z0) return; st.zoom = z; applyZoom();
       s.scrollLeft = px * z / z0 - (e.clientX - r.left); s.scrollTop = py * z / z0 - (e.clientY - r.top); if (opt.onZoom) opt.onZoom(z); }, { passive: false });
     el.addEventListener("pointerdown", e => { if (e.button !== 0 && e.button !== 1) return; if (e.target.closest(".fc-node,.fc-e,.fc-el,.fc-port,button,textarea,input")) return; const s = sc(); if (!s || !s.contains(e.target)) return;
-      flowPan = { el, s, x: e.clientX, y: e.clientY, l: s.scrollLeft, t: s.scrollTop, moved: false }; });
+      if (e.button === 1 || (opt.panKey && opt.panKey())) { e.preventDefault(); flowPan = { el, s, x: e.clientX, y: e.clientY, l: s.scrollLeft, t: s.scrollTop, moved: false }; return; }
+      /* 빈 곳에서 끌기 = 네모로 여러 상자 고르기 */
+      const stage = el.querySelector(".fc-stage"); if (!stage || !st.L) return; const sr = () => stage.getBoundingClientRect();
+      const p0 = [(e.clientX - sr().left) / st.zoom, (e.clientY - sr().top) / st.zoom]; let box = null, moved = false;
+      const mv = ev => { const p = [(ev.clientX - sr().left) / st.zoom, (ev.clientY - sr().top) / st.zoom]; if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return;
+        if (!moved) { moved = true; box = document.createElement("div"); box.className = "fc-marq"; stage.appendChild(box); }
+        const x = Math.min(p0[0], p[0]), y = Math.min(p0[1], p[1]), w = Math.abs(p[0] - p0[0]), h = Math.abs(p[1] - p0[1]); Object.assign(box.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+        stage.querySelectorAll(".fc-node").forEach(n => { const b = st.L.box[n.dataset.id]; n.classList.toggle("marq", !!b && b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y); }); };
+      const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); if (!moved) return;
+        const ids = [...stage.querySelectorAll(".fc-node.marq")].map(n => n.dataset.id); stage.querySelectorAll(".fc-node.marq").forEach(n => n.classList.remove("marq")); if (box) box.remove();
+        const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; el.addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => el.removeEventListener("click", stop, true), 0);
+        if (opt.onMarquee) opt.onMarquee(ids, e.shiftKey || e.ctrlKey || e.metaKey); };
+      addEventListener("pointermove", mv); addEventListener("pointerup", up); });
   }
   return { redraw: () => draw(), paint: () => paintSel(), setZoom: z => { st.zoom = z; applyZoom(); }, get zoom(){ return st.zoom; },
     fit: () => { const s = el.querySelector(".fc-scroll"); if (!s || !st.L) return st.zoom; const z = Math.max(.25, Math.min(1, Math.floor(Math.min((s.clientWidth - 30) / st.L.W, (s.clientHeight - 30) / st.L.H) * 20) / 20)); st.zoom = z; applyZoom(); return z; }, get L(){ return st.L; }, get dir(){ return st.dir; }, set dir(v){ st.dir = v; } };
@@ -1554,14 +1572,16 @@ function openFlowEditor(block, isNew){
       <span class="grow"></span><button class="btn subtle" data-fe="cancel">취소</button><button class="btn primary" data-fe="ok">적용</button></header>
     <div class="fe-body"><div class="fe-canvas" id="feCanvas"></div><div class="fe-side" id="feSide"></div></div>`, "xl");
   const canvas = $("#feCanvas"), side = $("#feSide"), modalEl = canvas.closest(".modal"); modalEl.classList.add("lock");
-  let view, zoom = 1, firstFit = true;
+  let view, zoom = 1, firstFit = true, spaceDown = false;
   const paintZoom = () => { const b = modalEl.querySelector('[data-fe="zfit"]'); if (b) b.textContent = Math.round(zoom * 100) + "%"; };
   const setZoom = z => { zoom = Math.max(.25, Math.min(2, +z.toFixed(2))); view.setZoom(zoom); paintZoom(); };
   const commit = () => { undo.push(JSON.stringify(data)); if (undo.length > 80) undo.shift(); redo.length = 0; dirty = true; };
   const render = () => { const sc0 = canvas.querySelector(".fc-scroll"), keep = sc0 ? [sc0.scrollLeft, sc0.scrollTop] : null; renderCore(); /* 고칠 때마다 화면 위치 그대로 */
     const sc1 = canvas.querySelector(".fc-scroll"); if (keep && sc1) { sc1.scrollLeft = keep[0]; sc1.scrollTop = keep[1]; } };
   const renderCore = () => { view = mountFlow(canvas, data, { edit: true, sel: () => sel, zoom, onZoom: z => { zoom = z; paintZoom(); },
-      onNode: id => { sel = { node: id }; view.paint(); panel(); }, onEdge: (i, e) => { sel = { edge: data.edges.indexOf(data.edges.find(x => x.a === e.a && x.b === e.b)), key: e.a + ">" + e.b }; view.paint(); panel(); },
+      onNode: (id, add) => { if (add) { const cur = sel && sel.nodes ? sel.nodes : sel && sel.node ? [sel.node] : []; const l = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]; sel = l.length > 1 ? { nodes: l } : l.length ? { node: l[0] } : null; } else sel = { node: id }; view.paint(); panel(); },
+      onMarquee: (ids, add) => { const cur = add && sel ? (sel.nodes || (sel.node ? [sel.node] : [])) : []; const l = [...new Set([...cur, ...ids])]; sel = l.length > 1 ? { nodes: l } : l.length ? { node: l[0] } : null; view.paint(); panel(); },
+      panKey: () => spaceDown, onEdge: (i, e) => { sel = { edge: data.edges.indexOf(data.edges.find(x => x.a === e.a && x.b === e.b)), key: e.a + ">" + e.b }; view.paint(); panel(); },
       onBlank: () => { sel = null; view.paint(); panel(); },
       onReorder: (a, b, after) => { const L = view.L, pa = L.prim[a], pb = L.prim[b];
         if (L.layer[a] !== L.layer[b] || (pa || null) !== (pb || null)) { toast("같은 부모 밑에 있는 상자끼리만 순서를 바꿀 수 있어요"); return; }
@@ -1619,6 +1639,18 @@ function openFlowEditor(block, isNew){
       if (focusTitle) { const t = side.querySelector('[data-f="t"]'); t.focus(); t.select(); }
       return;
     }
+    if (sel && sel.nodes) {
+      const ns = sel.nodes.map(id => data.nodes.find(x => x.id === id)).filter(Boolean);
+      side.innerHTML = `<div class="fe-sec"><div class="fe-row"><b>상자 ${ns.length}개 고름</b><span class="grow"></span><button class="btn sm subtle" data-mx="none">고르기 풀기</button></div>
+        <label>모양 <small>고른 상자 모두</small><select data-mf="s"><option value="">그대로</option>${opt(FLOW_SHAPES, "-")}</select></label>
+        <label>색</label>${sw("-", "data-mc")}
+        <small class="fe-mut">Shift(또는 Ctrl)+클릭으로 더하거나 빼요 · 빈 곳을 끌면 네모로 골라요 · 스페이스를 누른 채 끌면 화면 이동</small></div>
+        <div class="fe-row"><button class="btn sm subtle" data-mx="dup">복제</button><span class="grow"></span><button class="btn sm subtle" data-mx="del" style="color:var(--danger)">${ns.length}개 삭제 (Del)</button></div>`;
+      side.querySelector('[data-mf="s"]').onchange = ev => { const v = ev.target.value; if (!v) return; commit(); ns.forEach(n => { if (v === "proc") delete n.s; else n.s = v; }); render(); panel(); };
+      side.querySelectorAll("[data-mc]").forEach(b => b.onclick = () => { commit(); ns.forEach(n => { if (b.dataset.mc) n.c = b.dataset.mc; else delete n.c; }); render(); panel(); });
+      side.querySelectorAll("[data-mx]").forEach(b => b.onclick = () => multiAct(b.dataset.mx));
+      return;
+    }
     if (sel && sel.edge != null && data.edges[sel.edge]) {
       const e = data.edges[sel.edge], nm = id => esc((data.nodes.find(x => x.id === id) || {}).t || "?");
       side.innerHTML = `<div class="fe-sec"><b>연결선</b><div class="fe-mut" style="margin:4px 0 10px">${nm(e.a)} → ${nm(e.b)}</div>
@@ -1645,6 +1677,13 @@ function openFlowEditor(block, isNew){
     side.querySelectorAll("[data-c]").forEach(inp => { const f = inp.dataset.c; inp.onfocus = () => commit();
       const ap = () => { if (f === "lanes") data.lanes = inp.value.split("\n").map(x => x.trim()); else data[f] = inp.value; render(); }; inp.oninput = ap; inp.onchange = ap; });
   };
+  const multiAct = k => { if (!sel || !sel.nodes) return; const ids = new Set(sel.nodes);
+    if (k === "none") { sel = null; view.paint(); panel(); return; }
+    if (k === "del") { commit(); data.nodes = data.nodes.filter(n => !ids.has(n.id)); data.edges = data.edges.filter(e => !ids.has(e.a) && !ids.has(e.b)); sel = null; render(); panel(); return; }
+    if (k === "dup") { commit(); const map = {}; data.nodes.filter(n => ids.has(n.id)).forEach(n => { const id = fuid(); map[n.id] = id; const c = JSON.parse(JSON.stringify(n)); c.id = id; delete c.ord; data.nodes.push(c); });
+      data.edges.filter(e => ids.has(e.a) && ids.has(e.b)).forEach(e => data.edges.push({ ...e, a: map[e.a], b: map[e.b] }));
+      data.edges.filter(e => !ids.has(e.a) && ids.has(e.b)).forEach(e => { if (!data.edges.some(x => x.a === e.a && x.b === map[e.b])) data.edges.push({ ...e, b: map[e.b] }); });
+      sel = { nodes: Object.values(map) }; render(); panel(); } };
   const nodeAct = k => { const n = node(); if (!n) return;
     if (k === "next") { commit(); const id = addNode(n.id); sel = { node: id }; render(); panel(true); }
     else if (k === "dup") { commit(); const id = fuid(); const c = JSON.parse(JSON.stringify(n)); c.id = id; c.t = n.t + " 복사"; data.nodes.splice(data.nodes.indexOf(n) + 1, 0, c); data.edges.filter(e => e.b === n.id).forEach(e => data.edges.push({ ...e, b: id })); sel = { node: id }; render(); panel(true); }
@@ -1714,7 +1753,9 @@ function openFlowEditor(block, isNew){
     t.onblur = () => fin(true);
   };
   canvas.addEventListener("dblclick", e => { const nd = e.target.closest(".fc-node"); if (!nd || e.target.closest(".fc-port")) return; e.preventDefault(); sel = { node: nd.dataset.id }; view.paint(); panel(); inlineEdit(nd.dataset.id); });
+  modalEl.addEventListener("keyup", e => { if (e.key === " ") { spaceDown = false; canvas.classList.remove("space-pan"); } });
   modalEl.addEventListener("keydown", e => {
+    if (e.key === " " && !e.target.closest("input,textarea,select")) { e.preventDefault(); spaceDown = true; canvas.classList.add("space-pan"); return; }
     if (!e.target.closest("input,textarea,select") && node() && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "F2" || e.key === "Process" || (e.key.length === 1 && e.key !== " "))) {
       e.preventDefault(); inlineEdit(node().id, e.key === "F2" ? null : e.key === "Process" ? "" : e.key); return; }
     if (modalEl.querySelector(".fe-text")) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); modalEl.querySelector(".fe-text").remove(); } return; }
@@ -1725,7 +1766,7 @@ function openFlowEditor(block, isNew){
     if (mod && !typing && (e.key === "0" || e.key === "=" || e.key === "+" || e.key === "-")) { e.preventDefault(); if (e.key === "0") { zoom = view.fit(); paintZoom(); } else setZoom(e.key === "-" ? zoom / 1.15 : zoom * 1.15); return; }
     if (e.key === "Tab" && node() && (!typing || e.target.dataset.f === "t")) { e.preventDefault(); nodeAct("next"); return; }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (typing) e.target.blur(); else if (sel) { sel = null; view.paint(); panel(); } else finish(false); return; }
-    if ((e.key === "Delete" || e.key === "Backspace") && !typing && sel) { e.preventDefault(); if (node()) nodeAct("del"); else if (sel.edge != null) side.querySelector('[data-g="del"]').click(); }
+    if ((e.key === "Delete" || e.key === "Backspace") && !typing && sel) { e.preventDefault(); if (sel.nodes) multiAct("del"); else if (node()) nodeAct("del"); else if (sel.edge != null) side.querySelector('[data-g="del"]').click(); }
   });
   modalEl.tabIndex = -1; render(); panel(); modalEl.focus();
   if (firstFit) { firstFit = false; requestAnimationFrame(() => { if (view.L && view.L.W > canvas.clientWidth - 30) { zoom = view.fit(); } paintZoom(); }); }
