@@ -62,6 +62,8 @@ a{color:var(--brand)}
 .btn.sm{height:28px;padding:0 9px;font-size:13px}
 .ibtn{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:4px;background:none;cursor:pointer;color:var(--sub)}
 .ibtn:hover{background:var(--hover);color:var(--ink)}
+:root[data-tone="dark"]{color-scheme:dark} :root[data-tone="light"]{color-scheme:light}
+select option,select optgroup{background:var(--panel);color:var(--ink)}
 input,textarea,select{font-family:inherit;font-size:14px;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:6px 8px;outline:none}
 input:focus,textarea:focus,select:focus{border-color:var(--brand)}
 
@@ -339,6 +341,18 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fc-wrap{position:relative}
 .fc-stage{position:absolute;left:0;top:0;transform-origin:0 0}
 .fc-empty{padding:30px;color:var(--muted);text-align:center;font-size:13px;width:100%}
+.fc-band{position:absolute;left:0;top:0;pointer-events:none;box-sizing:border-box}
+.fc-band.v{border-top:1px dashed var(--line)} .fc-band.v:first-child{border-top:0} .fc-band.h{border-left:1px dashed var(--line)} .fc-band.h:first-child{border-left:0}
+.fc-band.alt{background:rgba(127,127,127,.05)}
+.fc-band>span{position:absolute;left:8px;top:8px;font-size:12px;font-weight:700;color:var(--sub);max-width:84px;line-height:1.3}
+.fc-band.h>span{max-width:none;white-space:nowrap}
+.fc-fold{position:absolute;right:-9px;bottom:-9px;z-index:3;min-width:18px;height:18px;padding:0 4px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--sub);font-size:11px;line-height:16px;cursor:pointer;opacity:0;transition:opacity .12s}
+.fc-node:hover>.fc-fold,.fc-fold.on{opacity:1} .fc-fold.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
+.fc-mg{position:absolute;left:8px;bottom:-11px;z-index:3;height:20px;padding:0 7px;border-radius:10px;border:1px solid var(--brand);background:var(--panel);color:var(--brand);font-size:11px;cursor:pointer;white-space:nowrap}
+.fc-mg.on,.fc-mg:hover{background:var(--brand);color:#fff}
+.fc-node.fc-merged{border-style:dashed}
+.fc-crumb{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--sub);flex-wrap:wrap} .fc-crumb button{border:0;background:none;color:var(--brand);cursor:pointer;padding:2px 4px;border-radius:4px;font-size:12px} .fc-crumb button:hover{background:var(--hover)}
+.fc-bar button:disabled{opacity:.4;cursor:default}
 .fc-lane{position:absolute;top:0;font-size:12px;font-weight:700;color:var(--sub);padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fc-lane.v{left:0;width:88px;display:flex;align-items:center;border-right:1px dashed var(--line);white-space:normal}
 .fc-svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
@@ -377,6 +391,7 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fc-node.dim{opacity:.32} .fc-node.hi{border-color:var(--fc-hi)} .fc-node.hi .fc-shape *{stroke:var(--fc-hi)}
 .fc-node.on{outline:2px solid var(--brand);outline-offset:2px} .fc-node.drop{outline:2px dashed var(--brand);outline-offset:3px}
 .fc-port{position:absolute;right:-7px;top:50%;width:13px;height:13px;margin-top:-7px;border-radius:50%;background:var(--panel);border:2px solid var(--brand);cursor:crosshair;opacity:0;transition:opacity .1s;z-index:2}
+.fc-stage[data-dir="v"] .fc-node{width:160px;min-height:46px;padding:8px 10px}
 .fc-stage[data-dir="v"] .fc-port{right:auto;left:50%;top:auto;bottom:-7px;margin:0 0 0 -7px}
 .fc-node:hover .fc-port,.fc-node.on .fc-port{opacity:1}
 .fc-drag{stroke:var(--brand);stroke-width:2;stroke-dasharray:4 3;fill:none}
@@ -388,7 +403,9 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fc-tip .tn{white-space:pre-wrap;color:var(--ink);margin-top:4px}
 .fc-tip .tl{display:block;margin-top:6px;border:0;background:var(--sel);color:var(--brand);border-radius:4px;padding:4px 8px;cursor:pointer;font-size:12px;text-align:left;width:100%}
 .doc .flow,.doc .gantt{margin:0 0 16px} .editor .flow,.editor .gantt{position:relative;cursor:pointer}
-.editor .fe-open{position:absolute;right:8px;top:-12px;z-index:3;box-shadow:var(--shadow)}
+.editor .xbar{position:absolute;top:-15px;left:8px;z-index:4;display:none;gap:4px;align-items:center}
+.editor .opts:hover>.xbar,.editor .flow:hover>.xbar,.editor .gantt:hover>.xbar,.editor .xsel>.xbar,.editor .bd-src>.xbar{display:flex}
+.editor .xbar>button{position:static!important;display:inline-flex!important;align-items:center;height:26px;box-shadow:var(--shadow)}
 /* 편집기 큰 창 */
 .modal.wide.xl{width:min(1500px,100%);height:calc(100vh - 40px);position:relative}
 .fe-hd{gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line2);padding-bottom:12px!important}
@@ -402,6 +419,8 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fe-side label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:10px 0 3px}
 .fe-side label small{font-weight:400;color:var(--muted)}
 .fe-side input,.fe-side select,.fe-side textarea{width:100%;margin-top:3px;font-size:13px}
+.fe-inl{position:absolute;z-index:30;box-sizing:border-box;resize:none;font-size:14px;font-weight:700;line-height:1.35;padding:10px 12px;border:2px solid var(--brand);border-radius:8px;background:var(--panel);color:var(--ink);box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.fc-lk{cursor:pointer;border-radius:4px;padding:0 3px} .fc:not(.edit) .fc-lk:hover,.fc-lk:hover{background:var(--brand);color:#fff}
 .fe-side textarea{resize:vertical;font-family:inherit}
 .fe-row{display:flex;align-items:center;gap:6px}
 .fe-mut{color:var(--muted)}
@@ -543,10 +562,10 @@ mark.cqm{background:rgba(245,183,0,.16);color:inherit;border-bottom:2px solid rg
 .editor .opts{position:relative;cursor:pointer}
 .editor .bdel{position:absolute;top:-12px;left:86px;z-index:3;display:none;border:1px solid var(--line);background:var(--bg);color:var(--sub);border-radius:6px;font-size:12px;padding:3px 8px;cursor:pointer;box-shadow:var(--shadow)}
 .editor .bdel:hover{color:#e5484d;border-color:#e5484d}
-.editor .opts:hover>.bdel,.editor .flow:hover>.bdel,.editor .gantt:hover>.bdel,.editor .xsel>.bdel,.editor .xsel>.bdrag{display:block}
+
 .editor .xsel{outline:2px solid var(--brand);outline-offset:3px;border-radius:6px}
 .editor .bdrag{position:absolute;top:-12px;left:8px;box-shadow:var(--shadow);z-index:3;display:none;border:1px solid var(--line);background:var(--bg);color:var(--sub);border-radius:6px;font-size:12px;padding:3px 8px;cursor:grab;touch-action:none}
-.editor .opts:hover>.bdrag,.editor .flow:hover>.bdrag,.editor .gantt:hover>.bdrag,.editor .bd-src>.bdrag{display:block}
+
 .editor .flow,.editor .gantt{position:relative}
 .bd-ghost{position:fixed;z-index:9999;pointer-events:none;background:var(--brand);color:#fff;border-radius:6px;padding:4px 10px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .bd-line{position:absolute;z-index:9998;height:3px;background:var(--brand);border-radius:2px;pointer-events:none;display:none}
@@ -1234,6 +1253,7 @@ function cleanFlow(d){
     if (n.lp && /^[\w-]+$/.test(n.lp)) x.lp = fstr(n.lp, 40); else if (n.lu && /^https?:\/\//i.test(n.lu)) x.lu = fstr(n.lu, 500);
     const col = parseInt(n.col); if (col >= 1 && col <= 40) x.col = col;
     if (typeof n.ord === "number" && isFinite(n.ord)) x.ord = n.ord;
+    if (n.fold === true) x.fold = true;
     o.nodes.push(x);
   });
   const seen = new Set();
@@ -1274,25 +1294,21 @@ function layoutFlow(data, size, dir){
   for (let it = 0; it < 3; it++) { for (let L = 1; L < layers.length; L++) sortL(L, fwdIn); for (let L = layers.length - 2; L >= 0; L--) sortL(L, fwdOut); }
   for (let L = 1; L < layers.length; L++) sortL(L, fwdIn);
   /* 좌표 */
-  const H = dir !== "v", GAP_L = H ? 72 : 56, GAP_N = H ? 18 : 28, padTop = data.lanes.length ? (H ? 34 : 0) : 0, padLeft = data.lanes.length && !H ? 96 : 0;
+  const H = dir !== "v", GAP_L = H ? 72 : 56, GAP_N = H ? 18 : 20, padTop = data.lanes.length ? (H ? 34 : 0) : 0, padLeft = data.lanes.length && !H ? 96 : 0;
   const box = {}, laneStart = [];
   let acc = H ? padLeft : padTop;
   layers.forEach((l, L) => { const thick = Math.max(H ? 180 : 60, ...l.map(id => H ? size[id].w : size[id].h)); laneStart[L] = [acc, thick]; acc += thick + GAP_L; });
-  layers.forEach((l, L) => {
-    let prevEnd = H ? padTop : padLeft;
-    l.forEach(id => { const s = size[id], ps = fwdIn[id].filter(a => box[a]);
-      const along = H ? s.h : s.w;
-      let want = ps.length ? ps.reduce((t, a) => t + (H ? box[a].y + box[a].h / 2 : box[a].x + box[a].w / 2), 0) / ps.length - along / 2 : prevEnd;
-      const p = Math.max(want, prevEnd); const [ls, lt] = laneStart[L];
-      box[id] = H ? { x: ls + (lt - s.w) / 2 * (byid[id].s === "dec" ? 1 : 0), y: p, w: s.w, h: s.h } : { x: p, y: ls + (lt - s.h) / 2, w: s.w, h: s.h };
-      prevEnd = p + along + GAP_N; });
-  });
-  for (let L = layers.length - 2; L >= 0; L--) { /* 앞 단계가 없는 상자는 뒤 상자들 가까이로 내림 */
-    let prevEnd = H ? padTop : padLeft;
-    layers[L].forEach(id => { const b = box[id], cs = fwdOut[id].filter(c => box[c]), along = H ? b.h : b.w;
-      let p = H ? b.y : b.x;
-      if (!fwdIn[id].length && cs.length) { const want = cs.reduce((t, c) => t + (H ? box[c].y + box[c].h / 2 : box[c].x + box[c].w / 2), 0) / cs.length - along / 2; p = Math.max(p, want); }
-      p = Math.max(p, prevEnd); if (H) b.y = p; else b.x = p; prevEnd = p + along + GAP_N; }); }
+  /* 같은 단계 안 위치: 부모 가운데 ↔ 자식 가운데를 번갈아 맞추고, 순서·간격은 지키면서 가장 가깝게 (겹치면 밀어냄) */
+  const along = id => H ? size[id].h : size[id].w, P = {}, ctr = id => P[id] + along(id) / 2;
+  layers.forEach(l => { let a = 0; l.forEach(id => { P[id] = a; a += along(id) + GAP_N; }); });
+  const place = (l, want) => { if (!l.length) return; const off = []; let o = 0; l.forEach((id, k) => { off[k] = o; o += along(id) + GAP_N; });
+    const bl = []; l.forEach((id, k) => { bl.push({ s: want(id) - off[k], c: 1 }); while (bl.length > 1 && bl[bl.length - 2].s / bl[bl.length - 2].c > bl[bl.length - 1].s / bl[bl.length - 1].c) { const b = bl.pop(); bl[bl.length - 1].s += b.s; bl[bl.length - 1].c += b.c; } });
+    let k = 0; bl.forEach(b => { const y = b.s / b.c; for (let t = 0; t < b.c; t++, k++) P[l[k]] = y + off[k]; }); };
+  const wantFrom = nb => id => { const ns = nb[id].filter(x => layer[x] !== layer[id] && P[x] != null); return ns.length ? ns.reduce((t, x) => t + ctr(x), 0) / ns.length - along(id) / 2 : P[id]; };
+  for (let it = 0; it < 4; it++) { for (let L = 1; L < layers.length; L++) place(layers[L], wantFrom(fwdIn)); for (let L = layers.length - 2; L >= 0; L--) place(layers[L], wantFrom(fwdOut)); }
+  const base = H ? padTop : padLeft, minP = Math.min(...ids.map(id => P[id])); ids.forEach(id => { P[id] += base - minP; });
+  layers.forEach((l, L) => { const [ls, lt] = laneStart[L]; l.forEach(id => { const s = size[id];
+    box[id] = H ? { x: ls + (lt - s.w) / 2 * (byid[id].s === "dec" ? 1 : 0), y: P[id], w: s.w, h: s.h } : { x: P[id], y: ls + (lt - s.h) / 2, w: s.w, h: s.h }; }); });
   let W = 0, Ht = 0; Object.values(box).forEach(b => { W = Math.max(W, b.x + b.w); Ht = Math.max(Ht, b.y + b.h); });
   /* 선 */
   const edges = []; let k = 0;
@@ -1327,40 +1343,72 @@ function flowNodeHTML(n, opt){
   const sh = n.s || "proc", hasLink = n.lp ? !!byId(n.lp) : !!n.lu;
   const tags = (n.tags || []).map(t => `<span>#${esc(t)}</span>`).join(" ");
   const showD = n.d && sh !== "dec";
-  return `<div class="fc-node sh-${sh}${n.c ? " c-" + n.c : ""}" data-id="${esc(n.id)}">${FLOW_SVG[sh] || ""}<div class="fc-in">
-    <div class="fc-t">${esc(n.t || "제목 없음")}${n.sub ? ` <small>${esc(n.sub)}</small>` : ""}${hasLink ? `<i class="fc-ic" title="링크 있음">↗</i>` : ""}${n.note && !opt.all ? `<i class="fc-ic" title="부연 설명 있음">ⓘ</i>` : ""}</div>
+  return `<div class="fc-node sh-${sh}${n.c ? " c-" + n.c : ""}${n._m ? " fc-merged" : ""}" data-id="${esc(n.id)}">${FLOW_SVG[sh] || ""}<div class="fc-in">
+    <div class="fc-t">${esc(n.t || "제목 없음")}${n.sub ? ` <small>${esc(n.sub)}</small>` : ""}${hasLink ? `<i class="fc-ic fc-lk" title="${opt.edit ? "링크 있음" : "눌러서 링크 열기"}">↗</i>` : ""}${n.note && !opt.all ? `<i class="fc-ic" title="부연 설명 있음">ⓘ</i>` : ""}</div>
     ${showD ? `<div class="fc-d">${esc(n.d)}</div>` : ""}${tags ? `<div class="fc-tags">${tags}</div>` : ""}${opt.all && (n.note || (sh === "dec" && n.d)) ? `<div class="fc-note">${esc([sh === "dec" ? n.d : "", n.note].filter(Boolean).join("\n"))}</div>` : ""}</div>
-    ${opt.edit ? `<span class="fc-port" title="끌어서 다른 상자에 놓으면 연결"></span>` : ""}</div>`;
+    ${opt.edit ? `<span class="fc-port" title="끌어서 다른 상자에 놓으면 연결"></span>` : ""}${opt.canFold ? `<button type="button" class="fc-fold${opt.folded ? " on" : ""}" data-fold="${esc(n.id)}" title="${opt.folded ? "펼치기" : "아래 가지 접기"}">${opt.folded ? "+" + opt.hidden : "−"}</button>` : ""}${opt.sub ? `<button type="button" class="fc-mg${opt.merged ? " on" : ""}" data-mg="${esc(n.id)}" title="${opt.merged ? "이어 붙인 플로우 접기" : "연결된 페이지의 플로우차트를 여기 이어 붙여 보기"}">${opt.merged ? "⊖ 접기" : "⊕ 이어 보기"}</button>` : ""}</div>`;
 }
+/* 페이지 안 첫 플로우차트 (이어 보기용) */
+function pageFlow(pid){ const p = byId(pid); if (!p || !p.html || p.html.indexOf('class="flow"') < 0) return null;
+  const t = document.createElement("template"); t.innerHTML = p.html; const f = t.content.querySelector("div.flow[data-flow]"); return f ? parseFlowAttr(f.getAttribute("data-flow")) : null; }
 const linkLabel = n => n.lp ? (byId(n.lp) ? (byId(n.lp).title || "제목 없음") : "지워진 페이지") : n.lu ? n.lu.replace(/^https?:\/\//, "").slice(0, 40) : "";
 function openFlowLink(n){ if (n.lp) { if (byId(n.lp)) location.hash = "#/p/" + n.lp; else toast("연결된 페이지가 지워졌어요"); } else if (n.lu) window.open(n.lu, "_blank", "noopener"); }
 /* 차트 그리기. opt: {edit, sel:{node|edge}, onNode, onEdge, onBlank, onConnect, mini} */
 function mountFlow(el, data, opt){
   opt = opt || {};
-  const st = { dir: data.dir, all: false, zoom: 1, sel: null, pins: new Set(), fit: !opt.edit };
+  const st = { dir: data.dir, all: false, zoom: 1, sel: null, pins: new Set(), fit: !opt.edit, fold: new Set(data.nodes.filter(n => n.fold).map(n => n.id)), merge: new Set(), focus: null, vd: data, info: {} };
   el.classList.add("fc");
+  const nodeOf = id => st.vd.nodes.find(x => x.id === id) || data.nodes.find(x => x.id === id);
+  const viewData = () => { /* 이어 보기 → 이 가지만 → 접기 순서로 보이는 상자 고르기 */
+    let nodes = data.nodes.map(n => ({ ...n })), edges = data.edges.map(e => ({ ...e })); const subOk = {};
+    const hasSub = n => n.lp && !opt.edit && (subOk[n.lp] != null ? subOk[n.lp] : (subOk[n.lp] = !!(pageFlow(n.lp) || { nodes: [] }).nodes.length));
+    for (let round = 0; round < 5; round++) { let more = false;
+      [...nodes].forEach(n => { if (!st.merge.has(n.id) || n._done || !hasSub(n) || (n._chain || []).includes(n.lp)) return; n._done = true; const sf = pageFlow(n.lp), pre = n.id + "~", chain = [...(n._chain || []), n.lp], inn = new Set(sf.edges.map(e => e.b));
+        sf.nodes.forEach(x => { const y = { ...x, id: pre + x.id, _m: n.lp, _chain: chain }; delete y.col; delete y.ord; delete y.fold; nodes.push(y); });
+        sf.edges.forEach(e => edges.push({ ...e, a: pre + e.a, b: pre + e.b }));
+        sf.nodes.filter(x => !inn.has(x.id)).forEach(x => edges.push({ a: n.id, b: pre + x.id, st: "dash" })); more = true; });
+      if (!more) break; }
+    if (st.focus && nodes.some(n => n.id === st.focus)) { const keep = new Set([st.focus]), q = [st.focus];
+      while (q.length) { const x = q.pop(); edges.forEach(e => { if (e.a === x && !keep.has(e.b)) { keep.add(e.b); q.push(e.b); } }); }
+      nodes = nodes.filter(n => keep.has(n.id)); edges = edges.filter(e => keep.has(e.a) && keep.has(e.b)); } else st.focus = null;
+    const kids = {}, hasIn = new Set(); edges.forEach(e => { if (e.a === e.b) return; (kids[e.a] = kids[e.a] || []).push(e.b); hasIn.add(e.b); });
+    const roots = st.focus ? [st.focus] : nodes.filter(n => !hasIn.has(n.id)).map(n => n.id);
+    const reach = (from, stopFold) => { const seen = new Set(from), q = [...from]; while (q.length) { const x = q.pop(); if (stopFold && st.fold.has(x)) continue; (kids[x] || []).forEach(y => { if (!seen.has(y)) { seen.add(y); q.push(y); } }); } return seen; };
+    const vis = reach(roots, true), all = reach(roots, false); nodes.forEach(n => { if (!all.has(n.id)) vis.add(n.id); });
+    const info = {}; nodes.forEach(n => { const k = (kids[n.id] || []).filter(y => y !== n.id); if (!k.length) return; const folded = st.fold.has(n.id);
+      info[n.id] = { canFold: true, folded, hidden: folded ? [...reach(k, false)].filter(y => !vis.has(y)).length : 0 }; });
+    nodes.forEach(n => { if (hasSub(n)) info[n.id] = { ...(info[n.id] || {}), sub: true, merged: st.merge.has(n.id) }; });
+    st.info = info; st.vd = { ...data, nodes: nodes.filter(n => vis.has(n.id)), edges: edges.filter(e => vis.has(e.a) && vis.has(e.b)) }; return st.vd;
+  };
+  const crumbs = () => { if (!st.focus) return ""; const par = {}; data.edges.forEach(e => { if (e.a !== e.b && !par[e.b]) par[e.b] = e.a; });
+    const path = []; let x = st.focus, g = 0; while (x && g++ < 30) { path.unshift(x); x = par[x]; if (path.includes(x)) break; }
+    return `<span class="fc-crumb"><button type="button" data-fb="unfocus">전체</button>${path.map(id => { const n = nodeOf(id); return ` › ${id === st.focus ? `<b>${esc(n ? n.t : "?")}</b>` : `<button type="button" data-fc="${esc(id)}">${esc(n ? n.t : "?")}</button>`}`; }).join("")}</span>`; };
   const draw = () => {
     const dir = st.dir;
-    el.innerHTML = `${opt.edit ? "" : `<div class="fc-bar">${data.title ? `<b>${esc(data.title)}</b>` : ""}<span class="grow"></span>
+    const vd = viewData(), anyFold = Object.values(st.info).some(i => i.canFold);
+    el.innerHTML = `${opt.edit ? "" : `<div class="fc-bar">${data.title && !st.focus ? `<b>${esc(data.title)}</b>` : ""}${crumbs()}<span class="grow"></span>
+        <button type="button" data-fb="focus" title="고른 상자와 그 아래 가지만 보기 (상자를 먼저 누르세요)">🔍 이 가지만</button>
+        ${anyFold ? `<button type="button" data-fb="foldall" title="${st.fold.size ? "접은 가지 모두 펼치기" : "첫 단계 아래를 모두 접기"}">${st.fold.size ? "⊞ 모두 펼치기" : "⊟ 모두 접기"}</button>` : ""}
         <button type="button" data-fb="dir" title="가로·세로 바꿔 보기">${dir === "v" ? "↕ 세로" : "↔ 가로"}</button>
         <button type="button" data-fb="all" class="${st.all ? "on" : ""}" title="모든 상자의 부연 설명 펼치기">ⓘ 설명 ${st.all ? "접기" : "모두 보기"}</button>
         <button type="button" data-fb="out" title="작게">−</button><span class="fc-zoom">${Math.round(st.zoom * 100)}%</span><button type="button" data-fb="in" title="크게">+</button>
         ${opt.big ? "" : `<button type="button" data-fb="big" title="크게 보기">⤢</button>`}</div>`}
       <div class="fc-scroll"><div class="fc-wrap"><div class="fc-stage" data-dir="${dir}"></div></div></div>`;
     const stage = el.querySelector(".fc-stage");
-    if (!data.nodes.length) { stage.innerHTML = `<div class="fc-empty">${opt.edit ? "왼쪽 위 <b>+ 상자</b>를 누르거나 <b>글로 한꺼번에 넣기</b>로 시작하세요" : "빈 플로우차트예요. 편집에서 상자를 넣어 보세요"}</div>`; el.querySelector(".fc-wrap").style.cssText = "width:100%;height:120px"; return; }
-    stage.innerHTML = data.nodes.map(n => flowNodeHTML(n, { all: st.all, edit: opt.edit })).join("");
+    if (!vd.nodes.length) { stage.innerHTML = `<div class="fc-empty">${opt.edit ? "왼쪽 위 <b>+ 상자</b>를 누르거나 <b>글로 한꺼번에 넣기</b>로 시작하세요" : "빈 플로우차트예요. 편집에서 상자를 넣어 보세요"}</div>`; el.querySelector(".fc-wrap").style.cssText = "width:100%;height:120px"; return; }
+    stage.innerHTML = vd.nodes.map(n => flowNodeHTML(n, { all: st.all, edit: opt.edit, ...(st.info[n.id] || {}) })).join("");
     const size = {}; stage.querySelectorAll(".fc-node").forEach(x => size[x.dataset.id] = { w: x.offsetWidth, h: x.offsetHeight });
-    const L = layoutFlow(data, size, dir); st.L = L;
+    const L = layoutFlow(vd, size, dir); st.L = L;
     stage.querySelectorAll(".fc-node").forEach(x => { const b = L.box[x.dataset.id]; x.style.left = b.x + "px"; x.style.top = b.y + "px"; });
-    const lanes = L.lanes.filter(l => l.t).map(l => dir === "v" ? `<div class="fc-lane v" style="top:${l.at}px;height:${l.th}px">${esc(l.t)}</div>` : `<div class="fc-lane" style="left:${l.at}px;width:${l.th}px">${esc(l.t)}</div>`).join("");
+    const hasLane = L.lanes.some(l => l.t), lanes = !hasLane ? "" : L.lanes.map((l, i) => { const nx = L.lanes[i + 1], a = i ? (L.lanes[i - 1].at + L.lanes[i - 1].th + l.at) / 2 : 0, b = nx ? (l.at + l.th + nx.at) / 2 : (dir === "v" ? L.H : L.W);
+      return dir === "v" ? `<div class="fc-band v${i % 2 ? " alt" : ""}" style="top:${a}px;height:${b - a}px;width:${L.W}px"><span>${esc(l.t)}</span></div>` : `<div class="fc-band h${i % 2 ? " alt" : ""}" style="left:${a}px;width:${b - a}px;height:${L.H}px"><span>${esc(l.t)}</span></div>`; }).join("");
     const mk = c => `<marker id="fa-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fa ${c}"/></marker>`;
     const svg = `<svg class="fc-svg" width="${L.W}" height="${L.H}"><defs>${["n", "hi", "orange", "blue", "green", "yellow", "red", "purple", "grey"].map(mk).join("")}</defs>${L.edges.map((x, i) =>
       `<g class="fc-e${x.e.st === "dash" ? " dash" : ""}${x.e.c ? " c-" + x.e.c : ""}${x.back ? " back" : ""}" data-ei="${i}"><path class="hit" d="${x.d}"/><path class="ln" d="${x.d}" marker-end="url(#fa-${x.e.c || "n"})"/></g>`).join("")}</svg>`;
     const labels = L.edges.map((x, i) => x.e.l ? `<div class="fc-el" data-ei="${i}" style="left:${x.mx}px;top:${x.my}px">${esc(x.e.l)}</div>` : "").join("");
     stage.insertAdjacentHTML("afterbegin", lanes + svg); stage.insertAdjacentHTML("beforeend", labels + `<div class="fc-tips"></div>`);
     stage.style.width = L.W + "px"; stage.style.height = L.H + "px";
-    if (st.fit) { st.fit = false; const avail = el.querySelector(".fc-scroll").clientWidth - 4; if (avail > 100 && L.W > avail) st.zoom = Math.max(.85, Math.floor(avail / L.W * 20) / 20); const z = el.querySelector(".fc-zoom"); if (z) z.textContent = Math.round(st.zoom * 100) + "%"; }
+    if (st.fit) { st.fit = false; const avail = el.querySelector(".fc-scroll").clientWidth - 4; if (avail > 100) st.zoom = L.W > avail ? Math.max(.5, Math.floor(avail / L.W * 20) / 20) : Math.max(st.zoom, opt.big ? 1 : .85); const z = el.querySelector(".fc-zoom"); if (z) z.textContent = Math.round(st.zoom * 100) + "%"; }
     applyZoom(); paintSel(); paintTips();
   };
   const applyZoom = () => { const stage = el.querySelector(".fc-stage"), wrap = el.querySelector(".fc-wrap"); if (!st.L || !stage) return;
@@ -1370,6 +1418,7 @@ function mountFlow(el, data, opt){
     walk(up, L.fwdIn); walk(dn, L.fwdOut); return { up, dn, all: new Set([...up, ...dn]) }; };
   const paintSel = () => {
     const stage = el.querySelector(".fc-stage"); if (!stage || !st.L) return; const sel = opt.edit ? opt.sel && opt.sel() : st.sel;
+    const fbt = el.querySelector('[data-fb="focus"]'); if (fbt) { fbt.disabled = !(sel && sel.node && sel.node !== st.focus); fbt.classList.toggle("on", !!st.focus); }
     stage.querySelectorAll(".fc-node").forEach(x => x.classList.remove("on", "dim", "hi")); stage.querySelectorAll(".fc-e,.fc-el").forEach(x => x.classList.remove("on", "dim", "hi"));
     st.L.edges.forEach((x, i) => { const ln = stage.querySelector(`.fc-e[data-ei="${i}"] .ln`); if (ln) ln.setAttribute("marker-end", `url(#fa-${x.e.c || "n"})`); });
     if (!sel) return;
@@ -1387,7 +1436,7 @@ function mountFlow(el, data, opt){
   let hover = null;
   const paintTips = () => { const box = el.querySelector(".fc-tips"); if (!box || !st.L) return;
     const ids = new Set(opt.edit ? [] : [...st.pins]); if (hover && !opt.edit) ids.add(hover);
-    box.innerHTML = [...ids].map(id => { const n = data.nodes.find(x => x.id === id); return n && hasTip(n) && !(st.all && !n.lp && !n.lu) ? tipHTML(n, st.pins.has(id)) : ""; }).join("");
+    box.innerHTML = [...ids].map(id => { const n = nodeOf(id); return n && hasTip(n) && !(st.all && !n.lp && !n.lu) ? tipHTML(n, st.pins.has(id)) : ""; }).join("");
     box.querySelectorAll(".fc-tip").forEach(t => { const b = st.L.box[t.dataset.tip]; if (!b) return; t.style.left = (b.x + b.w * .25) + "px"; t.style.top = (b.y + b.h + 6) + "px"; });
   };
   el.onclick = e => {
@@ -1396,19 +1445,31 @@ function mountFlow(el, data, opt){
       if (k === "dir") st.dir = st.dir === "v" ? "h" : "v"; else if (k === "all") st.all = !st.all; else if (k === "in") st.zoom = Math.min(2, +(st.zoom + .1).toFixed(2)); else if (k === "out") st.zoom = Math.max(.3, +(st.zoom - .1).toFixed(2));
       else if (k === "big") { modal(`<header><h2>${esc(data.title || "플로우차트")}</h2><button class="ibtn" data-close>✕</button></header><div class="mb" style="padding-bottom:18px"><div id="fcBig"></div></div>`, "xl"); mountFlow($("#fcBig"), data, { big: true }); return; }
       if (k === "in" || k === "out") { applyZoom(); const z = el.querySelector(".fc-zoom"); if (z) z.textContent = Math.round(st.zoom * 100) + "%"; return; }
+      if (k === "focus") { if (st.sel && st.sel.node) { st.focus = st.sel.node; st.sel = null; st.pins.clear(); st.fit = true; } }
+      else if (k === "unfocus") { st.focus = null; st.fit = true; }
+      else if (k === "foldall") { if (st.fold.size) st.fold.clear(); else { const hasIn = new Set(st.vd.edges.map(e => e.b)); Object.keys(st.info).forEach(id => { if (st.info[id].canFold && hasIn.has(id)) st.fold.add(id); }); } }
       draw(); return; }
+    const fcb = e.target.closest("[data-fc]"); if (fcb) { st.focus = fcb.dataset.fc; st.sel = null; draw(); return; }
+    const fo = e.target.closest("[data-fold]"); if (fo) { const id = fo.dataset.fold; if (opt.edit) { if (opt.onFold) opt.onFold(id); return; } st.fold.has(id) ? st.fold.delete(id) : st.fold.add(id); st.fit = true; draw(); return; }
+    const mg = e.target.closest("[data-mg]"); if (mg) { const id = mg.dataset.mg; if (st.merge.has(id)) { st.merge.delete(id); } else st.merge.add(id); st.fit = true; draw(); return; }
     const pin = e.target.closest("[data-pin]"); if (pin) { const id = pin.dataset.pin; st.pins.has(id) ? st.pins.delete(id) : st.pins.add(id); if (hover === id && !st.pins.has(id)) hover = null; paintTips(); return; }
-    const go = e.target.closest("[data-go]"); if (go) { const n = data.nodes.find(x => x.id === go.dataset.go); if (n) openFlowLink(n); return; }
+    const go = e.target.closest("[data-go]"); if (go) { const n = nodeOf(go.dataset.go); if (n) openFlowLink(n); return; }
     if (e.target.closest(".fc-tip")) return;
     const nd = e.target.closest(".fc-node"), eg = e.target.closest("[data-ei]");
     if (opt.edit) { if (nd) opt.onNode(nd.dataset.id); else if (eg) opt.onEdge(+eg.dataset.ei, st.L.edges[+eg.dataset.ei].e); else if (e.target.closest(".fc-scroll")) opt.onBlank(); return; }
-    if (nd) { const id = nd.dataset.id, n = data.nodes.find(x => x.id === id);
-      if ((e.ctrlKey || e.metaKey) && n && (n.lp || n.lu)) { openFlowLink(n); return; }
+    if (nd) { const id = nd.dataset.id, n = nodeOf(id);
+      if (n && (n.lp || n.lu) && (e.ctrlKey || e.metaKey || e.target.closest(".fc-lk"))) { openFlowLink(n); return; }
       if (st.sel && st.sel.node === id) { st.sel = null; st.pins.delete(id); } else { st.sel = { node: id }; if (n && hasTip(n)) st.pins.add(id); }
       paintSel(); paintTips(); return; }
     if (e.target.closest(".fc-scroll") && st.sel) { st.sel = null; paintSel(); }
   };
-  el.ondblclick = e => { if (opt.edit) return; const nd = e.target.closest(".fc-node"); if (!nd) return; const n = data.nodes.find(x => x.id === nd.dataset.id); if (n && (n.lp || n.lu)) openFlowLink(n); };
+  el.ondblclick = e => { if (opt.edit || e.target.closest("button")) return; const nd = e.target.closest(".fc-node"); if (!nd) return; const n = nodeOf(nd.dataset.id); if (n && (n.lp || n.lu)) openFlowLink(n); };
+  el.oncontextmenu = e => { if (opt.edit) return; const nd = e.target.closest(".fc-node"); if (!nd) return; e.preventDefault(); const id = nd.dataset.id, n = nodeOf(id), inf = st.info[id] || {};
+    showMenu([{ head: n.t || "상자" }, { label: "🔍 이 가지만 보기", run: () => { st.focus = id; st.sel = null; st.pins.clear(); st.fit = true; draw(); } },
+      ...(inf.canFold ? [{ label: inf.folded ? "⊞ 아래 가지 펼치기" : "⊟ 아래 가지 접기", run: () => { inf.folded ? st.fold.delete(id) : st.fold.add(id); draw(); } }] : []),
+      ...(inf.sub ? [{ label: inf.merged ? "⊖ 이어 붙인 플로우 접기" : "⊕ 연결된 플로우 이어 보기", run: () => { inf.merged ? st.merge.delete(id) : st.merge.add(id); draw(); } }] : []),
+      ...(n.lp || n.lu ? [{ label: "↗ 링크 열기", run: () => openFlowLink(n) }] : []),
+      ...(st.focus ? ["-", { label: "전체 보기", run: () => { st.focus = null; st.fit = true; draw(); } }] : [])], null, e.clientX, e.clientY); };
   el.onmouseover = e => { if (opt.edit) return; const nd = e.target.closest(".fc-node"); const id = nd ? nd.dataset.id : (e.target.closest(".fc-tip") ? hover : null); if (id !== hover) { hover = id; paintTips(); } };
   el.onmouseleave = () => { if (hover) { hover = null; paintTips(); } };
   /* 편집: 점 끌어서 연결 */
@@ -1446,7 +1507,7 @@ function openFlowEditor(block, isNew){
   const commit = () => { undo.push(JSON.stringify(data)); if (undo.length > 80) undo.shift(); redo.length = 0; dirty = true; };
   const render = () => { view = mountFlow(canvas, data, { edit: true, sel: () => sel,
       onNode: id => { sel = { node: id }; view.paint(); panel(); }, onEdge: (i, e) => { sel = { edge: data.edges.indexOf(data.edges.find(x => x.a === e.a && x.b === e.b)), key: e.a + ">" + e.b }; view.paint(); panel(); },
-      onBlank: () => { sel = null; view.paint(); panel(); }, onConnect: (a, b) => { commit(); if (b) { if (!data.edges.some(e => e.a === a && e.b === b)) data.edges.push({ a, b }); sel = { node: b }; } else { const id = addNode(a); sel = { node: id }; } render(); panel(true); } });
+      onBlank: () => { sel = null; view.paint(); panel(); }, onFold: id => { const n = data.nodes.find(x => x.id === id); if (!n) return; commit(); if (n.fold) delete n.fold; else n.fold = true; render(); }, onConnect: (a, b) => { commit(); if (b) { if (!data.edges.some(e => e.a === a && e.b === b)) data.edges.push({ a, b }); sel = { node: b }; } else { const id = addNode(a); sel = { node: id }; } render(); panel(true); } });
     fixEdgeSel(); view.paint();
     modalEl.querySelector('[data-fe="dir"]').textContent = data.dir === "v" ? "↕ 세로 (위→아래)" : "↔ 가로 (왼→오른)"; };
   const fixEdgeSel = () => { if (sel && sel.key) { const [a, b] = sel.key.split(">"); const i = data.edges.findIndex(e => e.a === a && e.b === b); if (i < 0) sel = null; else { /* 그림 순서 = data.edges 순서 */ sel.edge = i; } } };
@@ -1579,7 +1640,21 @@ function openFlowEditor(block, isNew){
     else if (k === "dir") { commit(); data.dir = data.dir === "v" ? "h" : "v"; render(); panel(); }
     else if (k === "help") showKeysFlow();
     else if (k === "ok") finish(true); else if (k === "cancel") finish(false); };
+  const inlineEdit = (id, first) => { /* 상자 위에 입력칸을 겹쳐서 제목 고치기 */
+    const n = data.nodes.find(x => x.id === id), nd = canvas.querySelector(`.fc-node[data-id="${CSS.escape(id)}"]`); if (!n || !nd) return;
+    const old = canvas.querySelector(".fe-inl"); if (old) old.remove();
+    const r = nd.getBoundingClientRect(), cr = canvas.getBoundingClientRect(), t = document.createElement("textarea"); t.className = "fe-inl"; t.maxLength = 80;
+    t.value = first != null ? first : (n.t || ""); Object.assign(t.style, { left: r.left - cr.left + canvas.scrollLeft + "px", top: r.top - cr.top + canvas.scrollTop + "px", width: r.width + "px", height: Math.max(40, r.height) + "px" });
+    canvas.appendChild(t); t.focus(); if (first == null) t.select(); else t.setSelectionRange(t.value.length, t.value.length);
+    let done = false; const fin = ok => { if (done) return; done = true; const v = t.value.replace(/\s*\n\s*/g, " ").trim(); t.remove();
+      if (ok && v && v !== n.t) { commit(); n.t = v; render(); } panel(); modalEl.focus(); };
+    t.onkeydown = e => { e.stopPropagation(); if (e.isComposing) return; if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); fin(true); } else if (e.key === "Escape") { e.preventDefault(); fin(false); } else if (e.key === "Tab") { e.preventDefault(); fin(true); nodeAct("next"); } };
+    t.onblur = () => fin(true);
+  };
+  canvas.addEventListener("dblclick", e => { const nd = e.target.closest(".fc-node"); if (!nd || e.target.closest(".fc-port")) return; e.preventDefault(); sel = { node: nd.dataset.id }; view.paint(); panel(); inlineEdit(nd.dataset.id); });
   modalEl.addEventListener("keydown", e => {
+    if (!e.target.closest("input,textarea,select") && node() && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "F2" || e.key === "Process" || (e.key.length === 1 && e.key !== " "))) {
+      e.preventDefault(); inlineEdit(node().id, e.key === "F2" ? null : e.key === "Process" ? "" : e.key); return; }
     if (modalEl.querySelector(".fe-text")) { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); modalEl.querySelector(".fe-text").remove(); } return; }
     const typing = e.target.closest("input,textarea,select"), mod = e.ctrlKey || e.metaKey;
     if (mod && e.code === "KeyZ" && !typing) { e.preventDefault(); modalEl.querySelector(`[data-fe="${e.shiftKey ? "redo" : "undo"}"]`).click(); return; }
@@ -1605,7 +1680,7 @@ function showKeysFlow(){
 function prepFlowBlock(x){ /* 편집기 안: 미리보기 + 편집 단추 */
   x.contentEditable = "false"; x.innerHTML = "";
   const v = document.createElement("div"); x.appendChild(v); mountFlow(v, parseFlowAttr(x.getAttribute("data-flow")), { mini: true });
-  x.insertAdjacentHTML("afterbegin", `<button type="button" class="btn sm primary fe-open" data-fopen>✎ 플로우차트 편집</button><button type="button" class="bdrag" data-bdrag title="끌어서 옮기기 (표 칸 안에도 넣을 수 있어요)">⠿ 옮기기</button><button type="button" class="bdel" data-bdel title="이 블록 지우기 (골라서 Delete 키도 돼요)">🗑 지우기</button>`);
+  x.insertAdjacentHTML("afterbegin", `<div class="xbar" contenteditable="false"><button type="button" class="bdrag" data-bdrag title="끌어서 옮기기 (표 칸 안에도 넣을 수 있어요)">⠿ 옮기기</button><button type="button" class="btn sm primary fe-open" data-fopen title="편집 (두 번 눌러도 돼요)">✎ 편집</button><button type="button" class="bdel" data-bdel title="이 블록 지우기 (골라서 Delete 키도 돼요)">🗑 지우기</button></div>`);
 }
 
 /* ───────── 간트 차트 (div.gantt[data-gantt]) ───────── */
@@ -1734,7 +1809,7 @@ function openGanttEditor(block, isNew){
 function prepGanttBlock(x){
   x.contentEditable = "false"; x.innerHTML = "";
   const v = document.createElement("div"); x.appendChild(v); mountGantt(v, parseGanttAttr(x.getAttribute("data-gantt")));
-  x.insertAdjacentHTML("afterbegin", `<button type="button" class="btn sm primary fe-open" data-gopen>✎ 간트 차트 편집</button><button type="button" class="bdrag" data-bdrag title="끌어서 옮기기 (표 칸 안에도 넣을 수 있어요)">⠿ 옮기기</button><button type="button" class="bdel" data-bdel title="이 블록 지우기 (골라서 Delete 키도 돼요)">🗑 지우기</button>`);
+  x.insertAdjacentHTML("afterbegin", `<div class="xbar" contenteditable="false"><button type="button" class="bdrag" data-bdrag title="끌어서 옮기기 (표 칸 안에도 넣을 수 있어요)">⠿ 옮기기</button><button type="button" class="btn sm primary fe-open" data-gopen title="편집 (두 번 눌러도 돼요)">✎ 편집</button><button type="button" class="bdel" data-bdel title="이 블록 지우기 (골라서 Delete 키도 돼요)">🗑 지우기</button></div>`);
 }
 
 /* ───────── 표 정렬 (컨플루언스처럼 머리 행 눌러서) ───────── */
@@ -2111,7 +2186,7 @@ document.addEventListener("click", e => { if (optTipPin && !e.target.closest("tr
 addEventListener("hashchange", () => { optTipPin = null; hideOptTip(); });
 function prepOptsBlock(x){
   x.contentEditable = "false"; mountOpts(x, parseOptsAttr(x.getAttribute("data-opts")));
-  x.insertAdjacentHTML("afterbegin", `<button type="button" class="btn sm primary fe-open" data-oopen>✎ 옵션 패널 편집</button><button type="button" class="bdrag" data-bdrag title="끌어서 옮기기 (표 칸 안에도 넣을 수 있어요)">⠿ 옮기기</button><button type="button" class="bdel" data-bdel title="이 블록 지우기 (골라서 Delete 키도 돼요)">🗑 지우기</button>`);
+  x.insertAdjacentHTML("afterbegin", `<div class="xbar" contenteditable="false"><button type="button" class="bdrag" data-bdrag title="끌어서 옮기기 (표 칸 안에도 넣을 수 있어요)">⠿ 옮기기</button><button type="button" class="btn sm primary fe-open" data-oopen title="편집 (두 번 눌러도 돼요)">✎ 편집</button><button type="button" class="bdel" data-bdel title="이 블록 지우기 (골라서 Delete 키도 돼요)">🗑 지우기</button></div>`);
 }
 function openOptsEditor(block, isNew){
   let d = parseOptsAttr(block.getAttribute("data-opts")); let dirty = false;

@@ -492,7 +492,7 @@ with sync_playwright() as p:
       localStorage.setItem('wiki-v1', JSON.stringify(d)); }""")
     pg.goto(URL + "#/p/lm_cw"); pg.reload(); pg.wait_for_timeout(300); pg.click("#pMap"); pg.wait_for_timeout(300)
     names = lambda: sorted(x.split("\n")[0].strip() for x in pg.locator("#lmBox .fc-node .fc-t").all_inner_texts())
-    n1 = names(); lanes = [x.strip() for x in pg.locator("#lmBox .fc-lane").all_inner_texts()]
+    n1 = names(); lanes = [x.strip() for x in pg.locator("#lmBox .fc-band").all_inner_texts()]
     ok1 = all(any(k in n for n in n1) for k in ["MoveClockWise", "타겟", "이동 속도", "BT Task", "보스 B", "하위 메모"]) and len(lanes) == 3
     pg.uncheck("#lmFam"); pg.wait_for_timeout(200); nofam = not any("하위 메모" in n for n in names())
     pg.locator('#lmBox .fc-node[data-id="plm_bt"]').dblclick(); pg.wait_for_timeout(300)
@@ -703,6 +703,46 @@ with sync_playwright() as p:
     side = pg.evaluate("(() => { const k = document.querySelector('#cRail .rcard[data-rc]'), d = document.querySelector('#pDoc'); return k.getBoundingClientRect().left > d.getBoundingClientRect().right; })()")
     check("넓은 화면: 고른 글 옆에 댓글 칸 → 등록하면 옆에 카드", draft and card and side, f"{draft},{card},{side}")
     pg.set_viewport_size(vp)
+
+    # 44) 플로우차트: 상자 두 번 눌러 제목 고치기·고른 상자에서 바로 글자 치기·트리 가운데 정렬·편집 단추 줄
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "플로우 고치기"); pg.click("#ed")
+    fd = {"dir": "v", "nodes": [{"id": "s", "t": "시작"}, {"id": "a", "t": "타겟"}, {"id": "b", "t": "이동"}, {"id": "a1", "t": "락온"}, {"id": "b1", "t": "내가"}, {"id": "b2", "t": "대상"}, {"id": "b3", "t": "발사체"}],
+          "edges": [{"a": "s", "b": "a"}, {"a": "s", "b": "b"}, {"a": "a", "b": "a1"}, {"a": "b", "b": "b1"}, {"a": "b", "b": "b2"}, {"a": "b", "b": "b3"}]}
+    pg.evaluate("d => { const x = document.createElement('div'); x.className = 'flow'; x.setAttribute('data-flow', JSON.stringify(d)); const e = document.querySelector('#ed'); e.innerHTML = '<p>위</p>'; e.appendChild(x); e.insertAdjacentHTML('beforeend', '<p>끝</p>'); prepEditor(e); }", fd)
+    pg.wait_for_timeout(200); pg.hover("#ed div.flow"); bar_ok = pg.locator("#ed div.flow > .xbar [data-fopen]").is_visible()
+    pg.click("#ed div.flow > .xbar [data-fopen]"); pg.wait_for_timeout(300)
+    def cx(i): bb = pg.locator(f'#feCanvas .fc-node[data-id="{i}"]').bounding_box(); return bb["x"] + bb["width"] / 2
+    centered = abs(cx("b") - cx("b2")) < 3 and abs(cx("a") - cx("a1")) < 3
+    pg.locator('#feCanvas .fc-node[data-id="a1"]').dblclick(); pg.wait_for_timeout(100)
+    inl = pg.locator("#feCanvas .fe-inl").count() == 1
+    pg.keyboard.press("Control+a"); type_ko(pg, "락온 대상"); pg.keyboard.press("Enter"); pg.wait_for_timeout(100)
+    t1 = pg.locator('#feCanvas .fc-node[data-id="a1"] .fc-t').inner_text().strip()
+    pg.locator('#feCanvas .fc-node[data-id="b3"]').click(); pg.wait_for_timeout(80); pg.keyboard.press("P"); pg.keyboard.type("roj"); pg.keyboard.press("Enter"); pg.wait_for_timeout(100)
+    t2 = pg.locator('#feCanvas .fc-node[data-id="b3"] .fc-t').inner_text().strip()
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(100); t3 = pg.locator('#feCanvas .fc-node[data-id="b3"] .fc-t').inner_text().strip()
+    check("플로우: 편집 단추 줄·트리 가운데 정렬·두 번 눌러 제목 고치기·바로 치기·되돌리기", bar_ok and centered and inl and t1 == "락온 대상" and t2 == "Proj" and t3 == "발사체", f"{bar_ok},{centered},{inl},{t1},{t2},{t3}")
+    pg.click('[data-fe="cancel"]'); pg.wait_for_timeout(150)
+    if pg.locator('.fe-text [data-t="ok"]').count(): pg.click('.fe-text [data-t="ok"]'); pg.wait_for_timeout(150)
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 45) 플로우 보기: 가지 접기(+N)·이 가지만 보기·연결 페이지 플로우 이어 보기·단계 띠
+    sub = {"dir": "v", "nodes": [{"id": "x", "t": "직선 이동"}, {"id": "y", "t": "곡선 이동"}], "edges": []}
+    big = {"dir": "v", "lanes": ["A", "B", "C"], "nodes": [{"id": "s", "t": "시작"}, {"id": "t", "t": "타겟"}, {"id": "m", "t": "이동"}, {"id": "a", "t": "락온"}, {"id": "b", "t": "몬스터"}, {"id": "m1", "t": "내가"}],
+           "edges": [{"a": "s", "b": "t"}, {"a": "s", "b": "m"}, {"a": "t", "b": "a"}, {"a": "t", "b": "b"}, {"a": "m", "b": "m1"}]}
+    for title, fdata in [("이동 상세 플로우", sub), ("전투 플로우", big)]:
+        pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", title); pg.click("#ed")
+        pg.evaluate("d => { if (d.lanes) d.nodes[2].lp = pages.find(p => p.title === '이동 상세 플로우').id; const x = document.createElement('div'); x.className = 'flow'; x.setAttribute('data-flow', JSON.stringify(d)); const e = document.querySelector('#ed'); e.innerHTML = ''; e.appendChild(x); }", fdata)
+        pg.click("#edSave"); pg.wait_for_timeout(400)
+    bands = pg.locator("#pDoc .fc-band").count() == 3
+    pg.locator('#pDoc .fc-node[data-id="t"]').hover(); pg.click('#pDoc [data-fold="t"]'); pg.wait_for_timeout(150)
+    folded = pg.locator('#pDoc .fc-node[data-id="a"]').count() == 0 and pg.locator('#pDoc [data-fold="t"]').inner_text().strip() == "+2"
+    pg.click('#pDoc [data-fold="t"]'); pg.wait_for_timeout(150); unf = pg.locator('#pDoc .fc-node[data-id="a"]').count() == 1
+    pg.click('#pDoc [data-mg="m"]'); pg.wait_for_timeout(150); merged = pg.locator('#pDoc .fc-node.fc-merged').count() == 2
+    pg.locator('#pDoc .fc-node[data-id="m"] .fc-t').click(); pg.click('#pDoc [data-fb="focus"]'); pg.wait_for_timeout(150)
+    foc = pg.locator('#pDoc .fc-node[data-id="t"]').count() == 0 and pg.locator('#pDoc .fc-node[data-id="m1"]').count() == 1 and pg.locator("#pDoc .fc-crumb", has_text="이동").count() == 1
+    pg.click('#pDoc [data-fb="unfocus"]'); pg.wait_for_timeout(150); back_all = pg.locator('#pDoc .fc-node[data-id="t"]').count() == 1
+    check("플로우 보기: 단계 띠·가지 접기(+2)·펼치기·이어 보기·이 가지만·전체로", bands and folded and unf and merged and foc and back_all, f"{bands},{folded},{unf},{merged},{foc},{back_all}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
