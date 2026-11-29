@@ -821,6 +821,17 @@ with sync_playwright() as p:
     if pg.locator('.fe-text [data-t="ok"]').count(): pg.click('.fe-text [data-t="ok"]'); pg.wait_for_timeout(150)
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 50) 페이지 편집 중 플로우: 상자 두 번 눌러도 링크로 안 가고 플로우차트 편집이 열림
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "편집 중 링크"); pg.click("#ed")
+    pg.evaluate("(() => { const d = { dir: 'v', nodes: [{ id: 'a', t: '타겟', lp: pages[0].id }], edges: [] }; const x = document.createElement('div'); x.className = 'flow'; x.setAttribute('data-flow', JSON.stringify(d)); const e = document.querySelector('#ed'); e.innerHTML = '<p>위</p>'; e.appendChild(x); prepEditor(e); })()")
+    pg.wait_for_timeout(200); h0 = pg.evaluate("location.hash")
+    pg.locator('#ed .fc-node[data-id="a"]').dblclick(); pg.wait_for_timeout(300)
+    stay = pg.evaluate("location.hash") == h0 and pg.locator("#feCanvas").count() == 1
+    check("페이지 편집 중 플로우 상자 두 번 누르기 → 링크 말고 편집 창", stay, f"{h0},{pg.evaluate('location.hash')}")
+    if pg.locator('[data-fe="cancel"]').count(): pg.click('[data-fe="cancel"]'); pg.wait_for_timeout(150)
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

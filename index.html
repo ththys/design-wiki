@@ -375,8 +375,16 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fc-tags{margin-top:4px;font-size:11px;color:#8270db}
 .fc-note{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:12px;color:var(--sub);white-space:pre-wrap;user-select:text}
 .fc-node[class*=" c-"]{border-left-width:4px}
-.fc-node.c-orange{border-left-color:#e2611b} .fc-node.c-blue{border-left-color:#1d7afc} .fc-node.c-green{border-left-color:#22a06b} .fc-node.c-yellow{border-left-color:#e2b203}
-.fc-node.c-red{border-left-color:#e2483d} .fc-node.c-purple{border-left-color:#8270db} .fc-node.c-grey{border-left-color:#8590a2}
+/* 상자 색: 테두리 전체 + 옅은 바탕 + 굵은 왼쪽 띠 */
+.fc-node.c-orange{--nc:#e2611b;border-color:#e2611b;border-left:5px solid #e2611b;background:color-mix(in srgb,#e2611b 16%,var(--panel))}
+.fc-node.c-blue{--nc:#1d7afc;border-color:#1d7afc;border-left:5px solid #1d7afc;background:color-mix(in srgb,#1d7afc 16%,var(--panel))}
+.fc-node.c-green{--nc:#22a06b;border-color:#22a06b;border-left:5px solid #22a06b;background:color-mix(in srgb,#22a06b 16%,var(--panel))}
+.fc-node.c-yellow{--nc:#e2b203;border-color:#e2b203;border-left:5px solid #e2b203;background:color-mix(in srgb,#e2b203 16%,var(--panel))}
+.fc-node.c-red{--nc:#e2483d;border-color:#e2483d;border-left:5px solid #e2483d;background:color-mix(in srgb,#e2483d 16%,var(--panel))}
+.fc-node.c-purple{--nc:#8270db;border-color:#8270db;border-left:5px solid #8270db;background:color-mix(in srgb,#8270db 16%,var(--panel))}
+.fc-node.c-grey{--nc:#8590a2;border-color:#8590a2;border-left:5px solid #8590a2;background:color-mix(in srgb,#8590a2 16%,var(--panel))}
+:root[data-tone="dark"] .fc-node[class*=" c-"]{background:color-mix(in srgb,var(--nc) 24%,var(--panel))}
+.fc-node[class*=" c-"] .fc-t{color:var(--ink)}
 .fc-node.sh-start{border-radius:999px;text-align:center;padding:10px 20px;min-height:44px}
 .fc-node.sh-sub{box-shadow:inset 8px 0 0 -6px var(--line),inset -8px 0 0 -6px var(--line);padding:10px 18px}
 .fc-node.sh-note{background:#fff7c2;border-color:#f0d860;color:#5c4b00} :root[data-tone="dark"] .fc-node.sh-note{background:#3d3510;border-color:#7a6a1c;color:#f0e2a0}
@@ -388,6 +396,9 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fc-shape polygon,.fc-shape path{fill:var(--panel);stroke:var(--line);stroke-width:1.2}
 .fc-node.sh-dec[class*=" c-"] .fc-shape polygon{stroke-width:2.4}
 .fc-node.c-orange .fc-shape *{stroke:#e2611b} .fc-node.c-blue .fc-shape *{stroke:#1d7afc} .fc-node.c-green .fc-shape *{stroke:#22a06b} .fc-node.c-yellow .fc-shape *{stroke:#e2b203} .fc-node.c-red .fc-shape *{stroke:#e2483d} .fc-node.c-purple .fc-shape *{stroke:#8270db}
+.fc-node[class*=" c-"]:has(> .fc-shape){background:transparent!important;border-color:transparent!important;border-left-width:1px!important}
+.fc-node[class*=" c-"] .fc-shape polygon,.fc-node[class*=" c-"] .fc-shape path{fill:color-mix(in srgb,var(--nc) 16%,var(--panel));stroke-width:2}
+:root[data-tone="dark"] .fc-node[class*=" c-"] .fc-shape polygon,:root[data-tone="dark"] .fc-node[class*=" c-"] .fc-shape path{fill:color-mix(in srgb,var(--nc) 24%,var(--panel))}
 .fc-node.dim{opacity:.32} .fc-node.hi{border-color:var(--fc-hi)} .fc-node.hi .fc-shape *{stroke:var(--fc-hi)}
 .fc-node.on{outline:2px solid var(--brand);outline-offset:2px} .fc-node.drop{outline:2px dashed var(--brand);outline-offset:3px}
 .fc-port{position:absolute;right:-7px;top:50%;width:13px;height:13px;margin-top:-7px;border-radius:50%;background:var(--panel);border:2px solid var(--brand);cursor:crosshair;opacity:0;transition:opacity .1s;z-index:2}
@@ -1385,6 +1396,7 @@ function mountFlow(el, data, opt){
   opt = opt || {};
   const st = { dir: data.dir, all: false, zoom: opt.zoom || 1, sel: null, pins: new Set(), fit: !opt.edit, fold: new Set(data.nodes.filter(n => n.fold).map(n => n.id)), merge: new Set(), focus: null, vd: data, info: {} };
   el.classList.add("fc");
+  const inPageEd = () => !opt.edit && !!el.closest("#ed,[contenteditable=true]");
   const nodeOf = id => st.vd.nodes.find(x => x.id === id) || data.nodes.find(x => x.id === id);
   const viewData = () => { /* 이어 보기 → 이 가지만 → 접기 순서로 보이는 상자 고르기 */
     let nodes = data.nodes.map(n => ({ ...n })), edges = data.edges.map(e => ({ ...e })); const subOk = {};
@@ -1485,20 +1497,21 @@ function mountFlow(el, data, opt){
     if (e.target.closest(".fc-tip")) return;
     const nd = e.target.closest(".fc-node"), eg = e.target.closest("[data-ei]");
     if (opt.edit) { if (nd) opt.onNode(nd.dataset.id, e.shiftKey || e.ctrlKey || e.metaKey); else if (eg) opt.onEdge(+eg.dataset.ei, st.L.edges[+eg.dataset.ei].e); else if (e.target.closest(".fc-scroll")) opt.onBlank(); return; }
+    if (nd && inPageEd()) return; /* 페이지 편집 중엔 상자 눌러도 링크·설명 안 뜸 (두 번 누르면 플로우차트 편집) */
     if (nd) { const id = nd.dataset.id, n = nodeOf(id);
       if (n && (n.lp || n.lu) && (e.ctrlKey || e.metaKey || e.target.closest(".fc-lk"))) { openFlowLink(n); return; }
       st.sel = st.sel && st.sel.node === id ? null : { node: id };
       paintSel(); paintTips(); return; }
     if (e.target.closest(".fc-scroll") && st.sel) { st.sel = null; paintSel(); paintTips(); }
   };
-  el.ondblclick = e => { if (opt.edit || e.target.closest("button")) return; const nd = e.target.closest(".fc-node"); if (!nd) return; const n = nodeOf(nd.dataset.id); if (n && (n.lp || n.lu)) openFlowLink(n); };
+  el.ondblclick = e => { if (opt.edit || inPageEd() || e.target.closest("button")) return; const nd = e.target.closest(".fc-node"); if (!nd) return; const n = nodeOf(nd.dataset.id); if (n && (n.lp || n.lu)) openFlowLink(n); };
   el.oncontextmenu = e => { if (opt.edit) return; const nd = e.target.closest(".fc-node"); if (!nd) return; e.preventDefault(); const id = nd.dataset.id, n = nodeOf(id), inf = st.info[id] || {};
     showMenu([{ head: n.t || "상자" }, { label: "🔍 이 가지만 보기", run: () => { st.focus = id; st.sel = null; st.pins.clear(); st.fit = true; draw(); } },
       ...(inf.canFold ? [{ label: inf.folded ? "⊞ 아래 가지 펼치기" : "⊟ 아래 가지 접기", run: () => { inf.folded ? st.fold.delete(id) : st.fold.add(id); draw(); } }] : []),
       ...(inf.sub ? [{ label: inf.merged ? "⊖ 이어 붙인 플로우 접기" : "⊕ 연결된 플로우 이어 보기", run: () => { inf.merged ? st.merge.delete(id) : st.merge.add(id); draw(); } }] : []),
       ...(n.lp || n.lu ? [{ label: "↗ 링크 열기", run: () => openFlowLink(n) }] : []),
       ...(st.focus ? ["-", { label: "전체 보기", run: () => { st.focus = null; st.fit = true; draw(); } }] : [])], null, e.clientX, e.clientY); };
-  el.onmouseover = e => { if (opt.edit) return; const nd = e.target.closest(".fc-node"); const id = nd ? nd.dataset.id : (e.target.closest(".fc-tip") ? hover : null); if (id !== hover) { hover = id; paintTips(); } };
+  el.onmouseover = e => { if (opt.edit || inPageEd()) return; const nd = e.target.closest(".fc-node"); const id = nd ? nd.dataset.id : (e.target.closest(".fc-tip") ? hover : null); if (id !== hover) { hover = id; paintTips(); } };
   el.onmouseleave = () => { if (hover) { hover = null; paintTips(); } };
   if (!opt.edit) el.__clearSel = () => { if (st.sel) { st.sel = null; paintSel(); paintTips(); } };
   /* 편집: 상자 끌어서 형제끼리 순서 바꾸기 / 점 끌어서 연결 */
