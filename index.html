@@ -479,7 +479,10 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .tl-grow{position:absolute;left:0;right:0;background:var(--hover);opacity:.6;border-bottom:1px solid var(--line2)}
 .tl-row{position:absolute;left:0;right:0;border-bottom:1px solid var(--line2)}
 .tl-st{position:absolute;top:4px;bottom:4px;border-radius:5px;background:color-mix(in srgb,var(--tc,#8590a2) 30%,var(--panel));border:1px solid var(--tc,#8590a2);font-size:11.5px;overflow:hidden;cursor:pointer;transition:box-shadow .1s,opacity .1s}
-.tl-st span{display:block;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
+.tl-hb{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--tc,#8590a2) 70%,transparent) 0 3px,transparent 3px 7px);pointer-events:none}
+.tl-st.win .tl-hb{background:repeating-linear-gradient(135deg,rgba(255,255,255,.45) 0 3px,transparent 3px 7px)}
+.tl-k.hb{color:var(--sub)} .tl-inb{font-style:normal;font-size:11px;padding:1px 6px;border-radius:8px;background:var(--hover);color:var(--sub)}
+.tl-st span{position:relative;display:block;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
 .tl-nt{position:absolute;top:0;bottom:0;width:0;cursor:pointer} .tl-nt i{position:absolute;left:-6px;top:9px;width:12px;height:12px;background:var(--tc,#8270db);transform:rotate(45deg);border-radius:2px}
 .tl-nt span{position:absolute;left:9px;top:7px;font-size:11px;white-space:nowrap;color:var(--sub);font-weight:600}
 .tl-st.on{box-shadow:0 0 0 2px var(--tc,#8590a2)} .tl-st.win{background:var(--tc,#8590a2)} .tl-st.win span{color:#fff}
@@ -1968,6 +1971,7 @@ function cleanTline(d){
   (Array.isArray(d.items) ? d.items : []).slice(0, 400).forEach(x => { if (!x) return; let id = fstr(x.id, 24); if (!/^[\w-]+$/.test(id) || ids.has(id)) id = fuid(); ids.add(id);
     const it = { id, n: fstr(x.n, 80) }; if (x.g) it.g = fstr(x.g, 40); if (x.t) it.t = fstr(x.t, 40);
     const sv = tnum(x.s), ev = tnum(x.e); if (sv != null) it.s = sv; if (ev != null && sv != null && ev > sv) it.e = ev;
+    if (it.e != null) { const len = it.e - it.s, bi = tnum(x.bi), bo = tnum(x.bo); if (bi) it.bi = Math.min(bi, len); if (bo) it.bo = Math.min(bo, len); }
     if (FLOW_COLORS.some(c => c[0] && c[0] === x.c)) it.c = x.c; if (x.note) it.note = fstr(x.note, 2000);
     if ((it.n || it.t) && it.s != null) o.items.push(it); });
   return o;
@@ -1992,8 +1996,9 @@ function mountTline(el, data, opt){
     let y = 0, left = "", rows = "";
     groups.forEach(g => { if (g.name) { left += `<div class="tl-gh" style="height:${GH}px">${esc(g.name)}</div>`; rows += `<div class="tl-grow" style="top:${y}px;height:${GH}px"></div>`; y += GH; }
       g.tracks.forEach(tr => { left += `<div class="tl-tn" style="height:${RH}px" title="위에 있을수록 우선"><span class="tl-rk">${tr.rank + 1}</span><span>${esc(tr.name)}</span></div>`;
-        rows += `<div class="tl-row" style="top:${y}px;height:${RH}px">${tr.items.map(i => { const tip = esc(`${i.n || tr.name} · ${tfmt(i.s)}${i.e != null ? " ~ " + tfmt(i.e) : " (노티파이)"}${i.note ? "\n" + i.note : ""}`);
-          return i.e != null ? `<div class="tl-st${i.c ? " c-" + i.c : ""}" data-ti="${esc(i.id)}" style="left:${i.s * pps}px;width:${Math.max(4, (i.e - i.s) * pps)}px" title="${tip}"><span>${esc(i.n || tr.name)}</span></div>`
+        rows += `<div class="tl-row" style="top:${y}px;height:${RH}px">${tr.items.map(i => { const tip = esc(`${i.n || tr.name} · ${tfmt(i.s)}${i.e != null ? " ~ " + tfmt(i.e) : " (노티파이)"}${i.bi ? ` · 앞 빗금 ${tfmt(i.bi)}` : ""}${i.bo ? ` · 뒤 빗금 ${tfmt(i.bo)}` : ""}${i.note ? "\n" + i.note : ""}`);
+          const hat = (i.bi ? `<b class="tl-hb" style="left:0;width:${i.bi * pps}px"></b>` : "") + (i.bo ? `<b class="tl-hb" style="right:0;width:${i.bo * pps}px"></b>` : "");
+          return i.e != null ? `<div class="tl-st${i.c ? " c-" + i.c : ""}" data-ti="${esc(i.id)}" style="left:${i.s * pps}px;width:${Math.max(4, (i.e - i.s) * pps)}px" title="${tip}">${hat}<span>${esc(i.n || tr.name)}</span></div>`
             : `<div class="tl-nt${i.c ? " c-" + i.c : ""}" data-ti="${esc(i.id)}" style="left:${i.s * pps}px" title="${tip}"><i></i><span>${esc(i.n)}</span></div>`; }).join("")}</div>`; y += RH; }); });
     el.innerHTML = `<div class="fc-bar">${data.title ? `<b>${esc(data.title)}</b>` : ""}<span class="grow"></span>
         <button type="button" data-tb="play" title="처음부터 실제 시간대로 흘려 보기">${st.play ? "⏸ 멈춤" : "▶ 재생"}</button><button type="button" data-tb="flow" class="${st.flow ? "on" : ""}" title="일어나는 순서대로 글로 보기">☰ 흐름</button>
@@ -2005,7 +2010,9 @@ function mountTline(el, data, opt){
   };
   const flowList = () => { const ev = [];
     data.items.filter(i => i.s != null).forEach(i => { const tr = tracks.find(t => t.items.includes(i)), where = esc([tr.g, tr.name !== i.n ? tr.name : ""].filter(Boolean).join(" · "));
-      if (i.e != null) { ev.push({ t: i.s, k: 1, h: `<b class="tl-k st">▶ 시작</b> ${esc(i.n || tr.name)} <small>${where}</small>` }); ev.push({ t: i.e, k: 0, h: `<b class="tl-k en">■ 끝</b> ${esc(i.n || tr.name)} <small>${where}</small>` }); }
+      if (i.e != null) { if (i.bi) ev.push({ t: i.s + i.bi, k: 1.5, h: `<b class="tl-k hb">▨ 앞 빗금 끝</b> ${esc(i.n || tr.name)} <small>${where}</small>` });
+        if (i.bo) ev.push({ t: i.e - i.bo, k: 0.5, h: `<b class="tl-k hb">▨ 뒤 빗금 시작</b> ${esc(i.n || tr.name)} <small>${where}</small>` });
+        ev.push({ t: i.s, k: 1, h: `<b class="tl-k st">▶ 시작</b> ${esc(i.n || tr.name)} <small>${where}</small>` }); ev.push({ t: i.e, k: 0, h: `<b class="tl-k en">■ 끝</b> ${esc(i.n || tr.name)} <small>${where}</small>` }); }
       else ev.push({ t: i.s, k: 2, h: `<b class="tl-k nt">◆ 노티파이</b> ${esc(i.n)} <small>${where}</small>` }); });
     ev.sort((a, b) => a.t - b.t || a.k - b.k);
     return ev.map(x => `<div class="tl-ev" data-tt="${x.t}"><span class="tl-evt">${tfmt(x.t)}</span>${x.h}</div>`).join(""); };
@@ -2014,7 +2021,7 @@ function mountTline(el, data, opt){
     const nts = data.items.filter(i => i.e == null && i.s != null && Math.abs(i.s - t) <= Math.max(.03, 6 / pps));
     el.querySelectorAll("[data-ti]").forEach(b => { const id = b.dataset.ti; b.classList.toggle("on", act.some(x => x.it.id === id) || nts.some(i => i.id === id)); b.classList.toggle("win", !!win && win.it.id === id); });
     el.querySelectorAll(".tl-ev").forEach(r => r.classList.toggle("past", +r.dataset.tt <= t + 1e-6));
-    const now = el.querySelector(".tl-now"); if (now) now.innerHTML = `<span class="tl-tt">⏱ ${tfmt(t)}</span>` + (win ? `<span>이기는 것 <b>${esc(win.it.n || win.tr.name)}</b> <small>${esc([win.tr.g, win.tr.name].filter(Boolean).join(" · "))}</small></span>` : `<span class="mut">켜진 스테이트 없음</span>`)
+    const now = el.querySelector(".tl-now"); if (now) now.innerHTML = `<span class="tl-tt">⏱ ${tfmt(t)}</span>` + (win ? `<span>이기는 것 <b>${esc(win.it.n || win.tr.name)}</b>${(win.it.bi && t < win.it.s + win.it.bi) || (win.it.bo && t >= win.it.e - win.it.bo) ? ` <em class="tl-inb">빗금 구간</em>` : ""} <small>${esc([win.tr.g, win.tr.name].filter(Boolean).join(" · "))}</small></span>` : `<span class="mut">켜진 스테이트 없음</span>`)
       + (act.length > 1 ? `<span class="mut">같이 켜짐: ${act.slice(1).map(x => esc(x.it.n || x.tr.name)).join(", ")}</span>` : "") + (nts.length ? `<span class="tl-nn">◆ ${nts.map(i => esc(i.n)).join(", ")}</span>` : ""); };
   const setT = v => { st.t = Math.max(0, Math.min(maxT, v)); paintT(); };
   const stop = () => { if (st.play) { cancelAnimationFrame(st.play.raf); st.play = null; const b = el.querySelector('[data-tb="play"]'); if (b) b.textContent = "▶ 재생"; } };
@@ -2039,8 +2046,8 @@ function openTlineEditor(block, isNew){
   let data = parseTlineAttr(block.getAttribute("data-tline")); let dirty = false;
   if (!data.items.length) data.items = [{ id: fuid(), g: "", t: "", n: "", s: 0, e: 1 }];
   modal(`<header class="fe-hd"><h2>타임라인 편집</h2><div class="fe-tools"><input id="tlTitle" placeholder="제목 (선택)" value="${esc(data.title)}" style="width:220px"></div><span class="grow"></span><button class="btn subtle" data-te="cancel">취소</button><button class="btn primary" data-te="ok">적용</button></header>
-    <div class="ge-body"><div class="ge-tbl"><table><thead><tr><th></th><th>묶음 <small>(선택)</small></th><th>트랙 <small>같으면 한 줄</small></th><th>이름</th><th>시작 (초)</th><th>끝 (초) <small>비우면 ◆노티파이</small></th><th>색</th><th>설명</th><th></th></tr></thead><tbody id="tlRows"></tbody></table></div>
-    <div class="fe-row" style="margin-top:8px"><button class="btn sm" data-te="add">+ 스테이트</button><button class="btn sm" data-te="addn">+ 노티파이 ◆</button><small class="fe-mut">위쪽 트랙일수록 우선순위가 높아요(겹치면 위가 이김) · ↑↓로 순서 · 엑셀 표(묶음·트랙·이름·시작·끝·설명)를 이름 칸에 붙여 넣으면 한꺼번에</small></div>
+    <div class="ge-body"><div class="ge-tbl"><table><thead><tr><th></th><th>묶음 <small>(선택)</small></th><th>트랙 <small>같으면 한 줄</small></th><th>이름</th><th>시작 (초)</th><th>끝 (초) <small>비우면 ◆노티파이</small></th><th title="막대 앞쪽에 빗금 칠할 길이(초)">앞 빗금</th><th title="막대 끝쪽에 빗금 칠할 길이(초) — 예: 0.5">뒤 빗금</th><th>색</th><th>설명</th><th></th></tr></thead><tbody id="tlRows"></tbody></table></div>
+    <div class="fe-row" style="margin-top:8px"><button class="btn sm" data-te="add">+ 스테이트</button><button class="btn sm" data-te="addn">+ 노티파이 ◆</button><small class="fe-mut">위쪽 트랙일수록 우선순위가 높아요(겹치면 위가 이김) · ↑↓로 순서 · 같은 줄에 여러 개는 트랙 이름을 똑같이 · 빗금 = 막대 앞·뒤에 칠할 길이(초) · 엑셀 표(묶음·트랙·이름·시작·끝·설명·앞 빗금·뒤 빗금)를 이름 칸에 붙여 넣으면 한꺼번에</small></div>
     <div class="ge-prev" id="tlPrev"></div></div>`, "xl");
   const m = $("#scrim .modal"), tb = $("#tlRows"), prev = $("#tlPrev"); m.classList.add("lock");
   const preview = () => { data.title = $("#tlTitle").value; prev.innerHTML = ""; const v = document.createElement("div"); prev.appendChild(v); mountTline(v, cleanTline(data), { flow: true }); };
@@ -2048,15 +2055,16 @@ function openTlineEditor(block, isNew){
       <td><input data-f="g" value="${esc(i.g || "")}" style="width:110px" placeholder="최상위 연출"></td><td><input data-f="t" value="${esc(i.t || "")}" style="width:130px" placeholder="Lock On Camera"></td>
       <td><input data-f="n" value="${esc(i.n || "")}" style="width:150px"></td><td><input data-f="s" inputmode="decimal" value="${i.s != null ? i.s : ""}" style="width:70px"></td>
       <td><input data-f="e" inputmode="decimal" value="${i.e != null ? i.e : ""}" style="width:70px" placeholder="◆"></td>
+      <td><input data-f="bi" inputmode="decimal" value="${i.bi || ""}" style="width:56px" placeholder="0"></td><td><input data-f="bo" inputmode="decimal" value="${i.bo || ""}" style="width:56px" placeholder="0"></td>
       <td><select data-f="c">${FLOW_COLORS.map(([c, l]) => `<option value="${c}"${(i.c || "") === c ? " selected" : ""}>${l}</option>`).join("")}</select></td>
       <td><input data-f="note" value="${esc(i.note || "")}" style="width:170px"></td><td><button class="ibtn" data-del title="줄 삭제">✕</button></td></tr>`).join(""); };
   tb.addEventListener("input", e => { const tr = e.target.closest("tr"), f = e.target.dataset.f; if (!tr || !f) return; const i = data.items[+tr.dataset.k]; dirty = true; const v = e.target.value;
-    if (f === "s" || f === "e") { const n = tnum(v); if (n == null) delete i[f]; else i[f] = n; } else if (v === "") delete i[f]; else i[f] = v; preview(); });
+    if (f === "s" || f === "e" || f === "bi" || f === "bo") { const n = tnum(v); if (n == null || ((f === "bi" || f === "bo") && !n)) delete i[f]; else i[f] = n; } else if (v === "") delete i[f]; else i[f] = v; preview(); });
   tb.addEventListener("click", e => { const tr = e.target.closest("tr"); if (!tr) return; const k = +tr.dataset.k;
     if (e.target.closest("[data-del]")) { data.items.splice(k, 1); dirty = true; rows(); preview(); }
     const mv = e.target.closest("[data-mv]"); if (mv) { const j = k + +mv.dataset.mv; if (j < 0 || j >= data.items.length) return; [data.items[k], data.items[j]] = [data.items[j], data.items[k]]; dirty = true; rows(); preview(); } });
   tb.addEventListener("paste", e => { const t = e.clipboardData.getData("text/plain"); if (!t || !/\t/.test(t)) return; e.preventDefault();
-    t.trim().split(/\r?\n/).forEach(line => { const c = line.split("\t"); const it = { id: fuid(), g: (c[0] || "").trim(), t: (c[1] || "").trim(), n: (c[2] || "").trim(), note: (c[5] || "").trim() }; const sv = tnum(c[3]), ev = tnum(c[4]); if (sv != null) it.s = sv; if (ev != null) it.e = ev; data.items.push(it); });
+    t.trim().split(/\r?\n/).forEach(line => { const c = line.split("\t"); const it = { id: fuid(), g: (c[0] || "").trim(), t: (c[1] || "").trim(), n: (c[2] || "").trim(), note: (c[5] || "").trim() }; const sv = tnum(c[3]), ev = tnum(c[4]), b1 = tnum(c[6]), b2 = tnum(c[7]); if (sv != null) it.s = sv; if (ev != null) it.e = ev; if (b1) it.bi = b1; if (b2) it.bo = b2; data.items.push(it); });
     data.items = data.items.filter(i => i.n || i.t); dirty = true; rows(); preview(); });
   $("#tlTitle").oninput = () => { dirty = true; preview(); };
   const add = note => { const last = data.items[data.items.length - 1], s = last ? (last.e != null ? last.e : (last.s || 0)) : 0; data.items.push(note ? { id: fuid(), g: last ? last.g : "", t: "Notify", n: "", s } : { id: fuid(), g: last ? last.g : "", t: "", n: "", s, e: Math.round((s + 1) * 1000) / 1000 }); dirty = true; rows(); preview(); const ins = tb.querySelectorAll('[data-f="n"]'); ins[ins.length - 1].focus(); };

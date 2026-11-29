@@ -849,6 +849,15 @@ with sync_playwright() as p:
     now = pg.locator("#pDoc .tl-now").inner_text()
     pg.click('#pDoc [data-tb="flow"]'); pg.wait_for_timeout(100); evs = pg.locator("#pDoc .tl-ev").count()
     check("타임라인: 붙여 넣기·트랙 4줄·노티파이·헤드 옮기면 이기는 것(보스 연출)·흐름 목록", nrows == 4 and tracks == 4 and notes == 1 and "보스 연출" in now and "락온" in now and evs == 7, f"{nrows},{tracks},{notes},{now},{evs}")
+
+    # 52) 타임라인: 같은 트랙에 여러 막대·뒤 빗금
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "빗금"); pg.click("#ed")
+    pg.evaluate("(() => { const d = { items: [{ g: '스테이트', t: 'State', n: '공격', s: 0, e: 1, bo: 0.5 }, { g: '스테이트', t: 'State', n: '회복', s: 1, e: 2 }] }; const x = document.createElement('div'); x.className = 'tline'; x.setAttribute('data-tline', JSON.stringify(d)); const e = document.querySelector('#ed'); e.innerHTML = ''; e.appendChild(x); })()")
+    pg.click("#edSave"); pg.wait_for_timeout(500)
+    one_row = pg.locator("#pDoc .tl-tn").count() == 1 and pg.locator("#pDoc .tl-st").count() == 2
+    hb = pg.locator("#pDoc .tl-st", has_text="공격").locator(".tl-hb").count() == 1
+    st_w = pg.locator("#pDoc .tl-st", has_text="공격").bounding_box()["width"]; hb_w = pg.locator("#pDoc .tl-hb").bounding_box()["width"]
+    check("타임라인: 같은 트랙에 두 막대·뒤 빗금 0.5초(막대의 절반)", one_row and hb and abs(hb_w - st_w / 2) < 3, f"{one_row},{hb},{st_w},{hb_w}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
