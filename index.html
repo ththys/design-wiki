@@ -412,8 +412,10 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fe-hd .grow,.fe-row .grow{flex:1}
 .fe-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap} .fe-tools .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
 .fe-body{flex:1;display:grid;grid-template-columns:1fr 320px;min-height:0}
-.fe-canvas{overflow:auto;background:var(--side);padding:12px;min-height:0}
-.fe-canvas .fc{min-height:100%;margin:0} .fe-canvas .fc-scroll{max-height:none}
+.fe-canvas{overflow:hidden;background:var(--side);padding:0;min-height:0;position:relative}
+.fe-canvas .fc{height:100%;margin:0;display:flex;flex-direction:column;border:0;border-radius:0;background:none} .fe-canvas .fc-scroll{max-height:none;flex:1;min-height:0;cursor:grab}
+.fe-canvas .fc.panning .fc-scroll{cursor:grabbing;user-select:none} .fe-canvas .fc-node{cursor:pointer}
+.fe-zoom{min-width:52px}
 .fe-side{border-left:1px solid var(--line2);overflow:auto;padding:12px 14px 30px;font-size:13px}
 .fe-sec{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line2)}
 .fe-side label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin:10px 0 3px}
@@ -1362,7 +1364,7 @@ function openFlowLink(n){ if (n.lp) { if (byId(n.lp)) location.hash = "#/p/" + n
 /* 차트 그리기. opt: {edit, sel:{node|edge}, onNode, onEdge, onBlank, onConnect, mini} */
 function mountFlow(el, data, opt){
   opt = opt || {};
-  const st = { dir: data.dir, all: false, zoom: 1, sel: null, pins: new Set(), fit: !opt.edit, fold: new Set(data.nodes.filter(n => n.fold).map(n => n.id)), merge: new Set(), focus: null, vd: data, info: {} };
+  const st = { dir: data.dir, all: false, zoom: opt.zoom || 1, sel: null, pins: new Set(), fit: !opt.edit, fold: new Set(data.nodes.filter(n => n.fold).map(n => n.id)), merge: new Set(), focus: null, vd: data, info: {} };
   el.classList.add("fc");
   const nodeOf = id => st.vd.nodes.find(x => x.id === id) || data.nodes.find(x => x.id === id);
   const viewData = () => { /* 이어 보기 → 이 가지만 → 접기 순서로 보이는 상자 고르기 */
@@ -1493,9 +1495,25 @@ function mountFlow(el, data, opt){
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   };
   draw();
-  return { redraw: () => draw(), paint: () => paintSel(), get L(){ return st.L; }, get dir(){ return st.dir; }, set dir(v){ st.dir = v; } };
+  if (opt.edit) {
+    const sc = () => el.querySelector(".fc-scroll");
+    el.addEventListener("wheel", e => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); const s = sc(); if (!s) return;
+      const r = s.getBoundingClientRect(), px = e.clientX - r.left + s.scrollLeft, py = e.clientY - r.top + s.scrollTop, z0 = st.zoom;
+      const z = Math.max(.25, Math.min(2, +(z0 * (e.deltaY < 0 ? 1.1 : 1 / 1.1)).toFixed(3))); if (z === z0) return; st.zoom = z; applyZoom();
+      s.scrollLeft = px * z / z0 - (e.clientX - r.left); s.scrollTop = py * z / z0 - (e.clientY - r.top); if (opt.onZoom) opt.onZoom(z); }, { passive: false });
+    el.addEventListener("pointerdown", e => { if (e.button !== 0 && e.button !== 1) return; if (e.target.closest(".fc-node,.fc-e,.fc-el,.fc-port,button,textarea,input")) return; const s = sc(); if (!s || !s.contains(e.target)) return;
+      flowPan = { el, s, x: e.clientX, y: e.clientY, l: s.scrollLeft, t: s.scrollTop, moved: false }; });
+  }
+  return { redraw: () => draw(), paint: () => paintSel(), setZoom: z => { st.zoom = z; applyZoom(); }, get zoom(){ return st.zoom; },
+    fit: () => { const s = el.querySelector(".fc-scroll"); if (!s || !st.L) return st.zoom; const z = Math.max(.25, Math.min(1, Math.floor(Math.min((s.clientWidth - 30) / st.L.W, (s.clientHeight - 30) / st.L.H) * 20) / 20)); st.zoom = z; applyZoom(); return z; }, get L(){ return st.L; }, get dir(){ return st.dir; }, set dir(v){ st.dir = v; } };
 }
 
+/* 편집 화면 빈 곳을 끌어서 둘러보기 (창 하나에 한 번만 등록) */
+let flowPan = null;
+addEventListener("pointermove", e => { const p = flowPan; if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; if (!p.moved && Math.hypot(dx, dy) < 5) return;
+  p.moved = true; p.el.classList.add("panning"); p.s.scrollLeft = p.l - dx; p.s.scrollTop = p.t - dy; });
+addEventListener("pointerup", () => { const p = flowPan; flowPan = null; if (!p || !p.moved) return; p.el.classList.remove("panning");
+  const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; p.el.addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => p.el.removeEventListener("click", stop, true), 0); });
 /* 플로우차트 편집기 (화면 안 큰 창) */
 const fuid = () => "n" + Math.random().toString(36).slice(2, 8);
 function openFlowEditor(block, isNew){
@@ -1505,13 +1523,18 @@ function openFlowEditor(block, isNew){
   modal(`<header class="fe-hd"><h2>플로우차트 편집</h2><div class="fe-tools">
       <button class="btn sm primary" data-fe="add">+ 상자</button><button class="btn sm" data-fe="text">글로 한꺼번에 넣기</button>
       <span class="sep"></span><button class="btn sm subtle" data-fe="undo" title="되돌리기 (Ctrl+Z)">↶</button><button class="btn sm subtle" data-fe="redo" title="다시 하기 (Ctrl+Y)">↷</button>
-      <span class="sep"></span><button class="btn sm subtle" data-fe="dir"></button><button class="btn sm subtle" data-fe="help">도움말</button></div>
+      <span class="sep"></span><button class="btn sm subtle" data-fe="dir"></button>
+      <span class="sep"></span><button class="btn sm subtle" data-fe="zout" title="작게 (Ctrl+휠)">−</button><button class="btn sm subtle fe-zoom" data-fe="zfit" title="눌러서 화면에 맞추기 · Ctrl+0">100%</button><button class="btn sm subtle" data-fe="zin" title="크게 (Ctrl+휠)">+</button><button class="btn sm subtle" data-fe="help">도움말</button></div>
       <span class="grow"></span><button class="btn subtle" data-fe="cancel">취소</button><button class="btn primary" data-fe="ok">적용</button></header>
     <div class="fe-body"><div class="fe-canvas" id="feCanvas"></div><div class="fe-side" id="feSide"></div></div>`, "xl");
   const canvas = $("#feCanvas"), side = $("#feSide"), modalEl = canvas.closest(".modal"); modalEl.classList.add("lock");
-  let view;
+  let view, zoom = 1, firstFit = true;
+  const paintZoom = () => { const b = modalEl.querySelector('[data-fe="zfit"]'); if (b) b.textContent = Math.round(zoom * 100) + "%"; };
+  const setZoom = z => { zoom = Math.max(.25, Math.min(2, +z.toFixed(2))); view.setZoom(zoom); paintZoom(); };
   const commit = () => { undo.push(JSON.stringify(data)); if (undo.length > 80) undo.shift(); redo.length = 0; dirty = true; };
-  const render = () => { view = mountFlow(canvas, data, { edit: true, sel: () => sel,
+  const render = () => { const sc0 = canvas.querySelector(".fc-scroll"), keep = sc0 ? [sc0.scrollLeft, sc0.scrollTop] : null; renderCore(); /* 고칠 때마다 화면 위치 그대로 */
+    const sc1 = canvas.querySelector(".fc-scroll"); if (keep && sc1) { sc1.scrollLeft = keep[0]; sc1.scrollTop = keep[1]; } };
+  const renderCore = () => { view = mountFlow(canvas, data, { edit: true, sel: () => sel, zoom, onZoom: z => { zoom = z; paintZoom(); },
       onNode: id => { sel = { node: id }; view.paint(); panel(); }, onEdge: (i, e) => { sel = { edge: data.edges.indexOf(data.edges.find(x => x.a === e.a && x.b === e.b)), key: e.a + ">" + e.b }; view.paint(); panel(); },
       onBlank: () => { sel = null; view.paint(); panel(); }, onFold: id => { const n = data.nodes.find(x => x.id === id); if (!n) return; commit(); if (n.fold) delete n.fold; else n.fold = true; render(); }, onConnect: (a, b) => { commit(); if (b) { if (!data.edges.some(e => e.a === a && e.b === b)) data.edges.push({ a, b }); sel = { node: b }; } else { const id = addNode(a); sel = { node: id }; } render(); panel(true); } });
     fixEdgeSel(); view.paint();
@@ -1645,6 +1668,7 @@ function openFlowEditor(block, isNew){
     else if (k === "text") textDialog();
     else if (k === "undo" || k === "redo") { const from = k === "undo" ? undo : redo, to = k === "undo" ? redo : undo; if (!from.length) return; to.push(JSON.stringify(data)); data = JSON.parse(from.pop()); sel = null; render(); panel(); }
     else if (k === "dir") { commit(); data.dir = data.dir === "v" ? "h" : "v"; render(); panel(); }
+    else if (k === "zin") setZoom(zoom * 1.15); else if (k === "zout") setZoom(zoom / 1.15); else if (k === "zfit") { zoom = view.fit(); paintZoom(); }
     else if (k === "help") showKeysFlow();
     else if (k === "ok") finish(true); else if (k === "cancel") finish(false); };
   const inlineEdit = (id, first) => { /* 상자 위에 입력칸을 겹쳐서 제목 고치기 */
@@ -1667,11 +1691,13 @@ function openFlowEditor(block, isNew){
     if (mod && e.code === "KeyZ" && !typing) { e.preventDefault(); modalEl.querySelector(`[data-fe="${e.shiftKey ? "redo" : "undo"}"]`).click(); return; }
     if (mod && e.code === "KeyY" && !typing) { e.preventDefault(); modalEl.querySelector('[data-fe="redo"]').click(); return; }
     if (mod && e.key === "Enter") { e.preventDefault(); finish(true); return; }
+    if (mod && !typing && (e.key === "0" || e.key === "=" || e.key === "+" || e.key === "-")) { e.preventDefault(); if (e.key === "0") { zoom = view.fit(); paintZoom(); } else setZoom(e.key === "-" ? zoom / 1.15 : zoom * 1.15); return; }
     if (e.key === "Tab" && node() && (!typing || e.target.dataset.f === "t")) { e.preventDefault(); nodeAct("next"); return; }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (typing) e.target.blur(); else if (sel) { sel = null; view.paint(); panel(); } else finish(false); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && !typing && sel) { e.preventDefault(); if (node()) nodeAct("del"); else if (sel.edge != null) side.querySelector('[data-g="del"]').click(); }
   });
   modalEl.tabIndex = -1; render(); panel(); modalEl.focus();
+  if (firstFit) { firstFit = false; requestAnimationFrame(() => { if (view.L && view.L.W > canvas.clientWidth - 30) { zoom = view.fit(); } paintZoom(); }); }
   if (isNew && !data.nodes.length) { const id = addNode(null); data.nodes[0].t = "시작"; data.nodes[0].s = "start"; const id2 = addNode(id); sel = { node: id2 }; render(); panel(true); undo.length = 0; dirty = false; }
 }
 function showKeysFlow(){
