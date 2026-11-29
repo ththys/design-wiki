@@ -463,6 +463,15 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 @media (max-width:900px){.fe-body{grid-template-columns:1fr;grid-template-rows:1fr 45%}.fe-side{border-left:0;border-top:1px solid var(--line2)}}
 /* ── 간트 ── */
 .gt{border:1px solid var(--line);border-radius:8px;background:var(--panel);margin:0 0 16px;font-size:12px;position:relative}
+/* 추가 색 */
+.fc-e.c-pink .ln{stroke:#e774bb} .fa.pink{fill:#e774bb} .fc-node.c-pink{--nc:#e774bb;border-color:#e774bb;border-left:5px solid #e774bb;background:color-mix(in srgb,#e774bb 16%,var(--panel))} .fc-node.c-pink .fc-shape *{stroke:#e774bb} .sw-pink{background:#e774bb} .tl-st.c-pink,.tl-nt.c-pink{--tc:#e774bb} .gt-bar.c-pink{background:#e774bb} .gt-ms.c-pink{background:#e774bb}
+.fc-e.c-sky .ln{stroke:#4bb8e8} .fa.sky{fill:#4bb8e8} .fc-node.c-sky{--nc:#4bb8e8;border-color:#4bb8e8;border-left:5px solid #4bb8e8;background:color-mix(in srgb,#4bb8e8 16%,var(--panel))} .fc-node.c-sky .fc-shape *{stroke:#4bb8e8} .sw-sky{background:#4bb8e8} .tl-st.c-sky,.tl-nt.c-sky{--tc:#4bb8e8} .gt-bar.c-sky{background:#4bb8e8} .gt-ms.c-sky{background:#4bb8e8}
+.fc-e.c-teal .ln{stroke:#1fa3a3} .fa.teal{fill:#1fa3a3} .fc-node.c-teal{--nc:#1fa3a3;border-color:#1fa3a3;border-left:5px solid #1fa3a3;background:color-mix(in srgb,#1fa3a3 16%,var(--panel))} .fc-node.c-teal .fc-shape *{stroke:#1fa3a3} .sw-teal{background:#1fa3a3} .tl-st.c-teal,.tl-nt.c-teal{--tc:#1fa3a3} .gt-bar.c-teal{background:#1fa3a3} .gt-ms.c-teal{background:#1fa3a3}
+.fc-e.c-lime .ln{stroke:#82b536} .fa.lime{fill:#82b536} .fc-node.c-lime{--nc:#82b536;border-color:#82b536;border-left:5px solid #82b536;background:color-mix(in srgb,#82b536 16%,var(--panel))} .fc-node.c-lime .fc-shape *{stroke:#82b536} .sw-lime{background:#82b536} .tl-st.c-lime,.tl-nt.c-lime{--tc:#82b536} .gt-bar.c-lime{background:#82b536} .gt-ms.c-lime{background:#82b536}
+.fc-e.c-brown .ln{stroke:#a0714f} .fa.brown{fill:#a0714f} .fc-node.c-brown{--nc:#a0714f;border-color:#a0714f;border-left:5px solid #a0714f;background:color-mix(in srgb,#a0714f 16%,var(--panel))} .fc-node.c-brown .fc-shape *{stroke:#a0714f} .sw-brown{background:#a0714f} .tl-st.c-brown,.tl-nt.c-brown{--tc:#a0714f} .gt-bar.c-brown{background:#a0714f} .gt-ms.c-brown{background:#a0714f}
+.fc-e.c-navy .ln{stroke:#3a4fb0} .fa.navy{fill:#3a4fb0} .fc-node.c-navy{--nc:#3a4fb0;border-color:#3a4fb0;border-left:5px solid #3a4fb0;background:color-mix(in srgb,#3a4fb0 16%,var(--panel))} .fc-node.c-navy .fc-shape *{stroke:#3a4fb0} .sw-navy{background:#3a4fb0} .tl-st.c-navy,.tl-nt.c-navy{--tc:#3a4fb0} .gt-bar.c-navy{background:#3a4fb0} .gt-ms.c-navy{background:#3a4fb0}
+.fc-e.c-magenta .ln{stroke:#b04fb0} .fa.magenta{fill:#b04fb0} .fc-node.c-magenta{--nc:#b04fb0;border-color:#b04fb0;border-left:5px solid #b04fb0;background:color-mix(in srgb,#b04fb0 16%,var(--panel))} .fc-node.c-magenta .fc-shape *{stroke:#b04fb0} .sw-magenta{background:#b04fb0} .tl-st.c-magenta,.tl-nt.c-magenta{--tc:#b04fb0} .gt-bar.c-magenta{background:#b04fb0} .gt-ms.c-magenta{background:#b04fb0}
+.fc-e.c-black .ln{stroke:#44546f} .fa.black{fill:#44546f} .fc-node.c-black{--nc:#44546f;border-color:#44546f;border-left:5px solid #44546f;background:color-mix(in srgb,#44546f 16%,var(--panel))} .fc-node.c-black .fc-shape *{stroke:#44546f} .sw-black{background:#44546f} .tl-st.c-black,.tl-nt.c-black{--tc:#44546f} .gt-bar.c-black{background:#44546f} .gt-ms.c-black{background:#44546f}
 /* 타임라인 */
 .tl{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
 .tl-body{display:flex;overflow:auto;max-height:70vh}
@@ -1291,7 +1300,7 @@ function wireKeys(){
 
 /* ───────── 플로우차트 (div.flow[data-flow]) ───────── */
 const FLOW_SHAPES = [["proc", "처리 (네모)"], ["start", "시작·끝 (둥근)"], ["dec", "판단 (마름모)"], ["io", "입력·출력 (평행사변형)"], ["sub", "하위 처리 (두 줄 네모)"], ["doc", "문서"], ["note", "메모 (노란 쪽지)"]];
-const FLOW_COLORS = [["", "기본"], ["orange", "주황"], ["blue", "파랑"], ["green", "초록"], ["yellow", "노랑"], ["red", "빨강"], ["purple", "보라"], ["grey", "회색"]];
+const FLOW_COLORS = [["", "기본"], ["orange", "주황"], ["blue", "파랑"], ["green", "초록"], ["yellow", "노랑"], ["red", "빨강"], ["purple", "보라"], ["grey", "회색"], ["pink", "분홍"], ["sky", "하늘"], ["teal", "청록"], ["lime", "연두"], ["brown", "갈색"], ["navy", "남색"], ["magenta", "자주"], ["black", "검정"]];
 const FLOW_SVG = {
   dec: `<svg class="fc-shape" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="50,1.5 98.5,50 50,98.5 1.5,50" vector-effect="non-scaling-stroke"/></svg>`,
   io: `<svg class="fc-shape" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="12,1 99,1 88,99 1,99" vector-effect="non-scaling-stroke"/></svg>`,
@@ -1476,7 +1485,7 @@ function mountFlow(el, data, opt){
     const hasLane = L.lanes.some(l => l.t), lanes = !hasLane ? "" : L.lanes.map((l, i) => { const nx = L.lanes[i + 1], a = i ? (L.lanes[i - 1].at + L.lanes[i - 1].th + l.at) / 2 : 0, b = nx ? (l.at + l.th + nx.at) / 2 : (dir === "v" ? L.H : L.W);
       return dir === "v" ? `<div class="fc-band v${i % 2 ? " alt" : ""}" style="top:${a}px;height:${b - a}px;width:${L.W}px"><span>${esc(l.t)}</span></div>` : `<div class="fc-band h${i % 2 ? " alt" : ""}" style="left:${a}px;width:${b - a}px;height:${L.H}px"><span>${esc(l.t)}</span></div>`; }).join("");
     const mk = c => `<marker id="fa-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="fa ${c}"/></marker>`;
-    const svg = `<svg class="fc-svg" width="${L.W}" height="${L.H}"><defs>${["n", "hi", "orange", "blue", "green", "yellow", "red", "purple", "grey"].map(mk).join("")}</defs>${L.edges.map((x, i) =>
+    const svg = `<svg class="fc-svg" width="${L.W}" height="${L.H}"><defs>${["n", "hi", ...FLOW_COLORS.map(c => c[0]).filter(Boolean)].map(mk).join("")}</defs>${L.edges.map((x, i) =>
       `<g class="fc-e${x.e.st === "dash" ? " dash" : ""}${x.e.c ? " c-" + x.e.c : ""}${x.back ? " back" : ""}${x.side ? " side" : ""}" data-ei="${i}"><path class="hit" d="${x.d}"/><path class="ln" d="${x.d}" marker-end="url(#fa-${x.e.c || "n"})"/></g>`).join("")}</svg>`;
     const labels = L.edges.map((x, i) => x.e.l ? `<div class="fc-el" data-ei="${i}" style="left:${x.mx}px;top:${x.my}px">${esc(x.e.l)}</div>` : "").join("");
     stage.insertAdjacentHTML("afterbegin", lanes + svg); stage.insertAdjacentHTML("beforeend", labels + `<div class="fc-tips"></div>`);
