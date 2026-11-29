@@ -1463,7 +1463,7 @@ function mountFlow(el, data, opt){
   const hasTip = n => !!(n.note || n.lp || n.lu || (n.s === "dec" && n.d));
   let hover = null;
   const paintTips = () => { const box = el.querySelector(".fc-tips"); if (!box || !st.L) return;
-    const ids = new Set(opt.edit ? [] : [...st.pins]); if (hover && !opt.edit) ids.add(hover);
+    const ids = new Set(opt.edit ? [] : [...st.pins]); if (hover && !opt.edit) ids.add(hover); if (!opt.edit && st.sel && st.sel.node) ids.add(st.sel.node);
     box.innerHTML = [...ids].map(id => { const n = nodeOf(id); return n && hasTip(n) && !(st.all && !n.lp && !n.lu) ? tipHTML(n, st.pins.has(id)) : ""; }).join("");
     box.querySelectorAll(".fc-tip").forEach(t => { const b = st.L.box[t.dataset.tip]; if (!b) return; t.style.left = (b.x + b.w * .25) + "px"; t.style.top = (b.y + b.h + 6) + "px"; });
   };
@@ -1487,9 +1487,9 @@ function mountFlow(el, data, opt){
     if (opt.edit) { if (nd) opt.onNode(nd.dataset.id, e.shiftKey || e.ctrlKey || e.metaKey); else if (eg) opt.onEdge(+eg.dataset.ei, st.L.edges[+eg.dataset.ei].e); else if (e.target.closest(".fc-scroll")) opt.onBlank(); return; }
     if (nd) { const id = nd.dataset.id, n = nodeOf(id);
       if (n && (n.lp || n.lu) && (e.ctrlKey || e.metaKey || e.target.closest(".fc-lk"))) { openFlowLink(n); return; }
-      if (st.sel && st.sel.node === id) { st.sel = null; st.pins.delete(id); } else { st.sel = { node: id }; if (n && hasTip(n)) st.pins.add(id); }
+      st.sel = st.sel && st.sel.node === id ? null : { node: id };
       paintSel(); paintTips(); return; }
-    if (e.target.closest(".fc-scroll") && st.sel) { st.sel = null; paintSel(); }
+    if (e.target.closest(".fc-scroll") && st.sel) { st.sel = null; paintSel(); paintTips(); }
   };
   el.ondblclick = e => { if (opt.edit || e.target.closest("button")) return; const nd = e.target.closest(".fc-node"); if (!nd) return; const n = nodeOf(nd.dataset.id); if (n && (n.lp || n.lu)) openFlowLink(n); };
   el.oncontextmenu = e => { if (opt.edit) return; const nd = e.target.closest(".fc-node"); if (!nd) return; e.preventDefault(); const id = nd.dataset.id, n = nodeOf(id), inf = st.info[id] || {};
@@ -1500,6 +1500,7 @@ function mountFlow(el, data, opt){
       ...(st.focus ? ["-", { label: "전체 보기", run: () => { st.focus = null; st.fit = true; draw(); } }] : [])], null, e.clientX, e.clientY); };
   el.onmouseover = e => { if (opt.edit) return; const nd = e.target.closest(".fc-node"); const id = nd ? nd.dataset.id : (e.target.closest(".fc-tip") ? hover : null); if (id !== hover) { hover = id; paintTips(); } };
   el.onmouseleave = () => { if (hover) { hover = null; paintTips(); } };
+  if (!opt.edit) el.__clearSel = () => { if (st.sel) { st.sel = null; paintSel(); paintTips(); } };
   /* 편집: 상자 끌어서 형제끼리 순서 바꾸기 / 점 끌어서 연결 */
   if (opt.edit) el.onpointerdown = e => {
     const port = e.target.closest(".fc-port");
@@ -1552,6 +1553,9 @@ function mountFlow(el, data, opt){
     fit: () => { const s = el.querySelector(".fc-scroll"); if (!s || !st.L) return st.zoom; const z = Math.max(.25, Math.min(1, Math.floor(Math.min((s.clientWidth - 30) / st.L.W, (s.clientHeight - 30) / st.L.H) * 20) / 20)); st.zoom = z; applyZoom(); return z; }, get L(){ return st.L; }, get dir(){ return st.dir; }, set dir(v){ st.dir = v; } };
 }
 
+/* 플로우 설명 팝업 닫기: 차트 바깥을 누르거나 Esc (📍로 고정한 것은 남음) */
+document.addEventListener("pointerdown", e => { document.querySelectorAll(".fc").forEach(f => { if (f.__clearSel && !f.contains(e.target)) f.__clearSel(); }); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".fc").forEach(f => f.__clearSel && f.__clearSel()); });
 /* 편집 화면 빈 곳을 끌어서 둘러보기 (창 하나에 한 번만 등록) */
 let flowPan = null;
 addEventListener("pointermove", e => { const p = flowPan; if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; if (!p.moved && Math.hypot(dx, dy) < 5) return;

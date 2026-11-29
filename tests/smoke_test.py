@@ -248,7 +248,13 @@ with sync_playwright() as p:
     pg.keyboard.press("Control+Enter"); pg.wait_for_timeout(400)
     view_ok = pg.locator("#pDoc .fc-node").count() == 5 and pg.locator("#pDoc .gt-bar").count() >= 3 and pg.locator("#pDoc .gt-ms").count() == 1
     pg.locator("#pDoc .fc-node", has_text="피격").hover(); pg.wait_for_timeout(100); tip = pg.locator("#pDoc .fc-tip", has_text="맞으면 경직").count() == 1
-    pg.locator("#pDoc .fc-node", has_text="피격").click(); pg.mouse.move(5, 5); pg.wait_for_timeout(100); pinned = pg.locator("#pDoc .fc-tip.pin").count() == 1
+    pg.locator("#pDoc .fc-node", has_text="피격").click(); pg.mouse.move(5, 5); pg.wait_for_timeout(100); pinned = pg.locator("#pDoc .fc-tip", has_text="맞으면 경직").count() == 1
+    hi = pg.locator("#pDoc .fc-node.dim").count() >= 1
+    pg.mouse.click(5, 300); pg.wait_for_timeout(100); closed = pg.locator("#pDoc .fc-tip").count() == 0
+    pg.locator("#pDoc .fc-node", has_text="피격").click(); pg.wait_for_timeout(80); pg.click("#pDoc .fc-tip [data-pin]"); pg.mouse.click(5, 300); pg.wait_for_timeout(100)
+    keep = pg.locator("#pDoc .fc-tip.pin").count() == 1; pg.click("#pDoc .fc-tip [data-pin]"); pg.wait_for_timeout(80)
+    pinned = pinned and closed and keep and pg.locator("#pDoc .fc-tip").count() == 0
+    pg.locator("#pDoc .fc-node", has_text="피격").click(); pg.wait_for_timeout(80)
     hi = pg.locator("#pDoc .fc-node.dim").count() >= 1
     pg.click('#pDoc [data-fb="all"]'); allv = pg.locator("#pDoc .fc-note", has_text="맞으면 경직").count() == 1
     srch = "가드 중" in pg.evaluate("(JSON.parse(localStorage.getItem('wiki-v1')).pages.find(p=>p.title==='전투 흐름')||{}).text || ''")
