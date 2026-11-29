@@ -1229,7 +1229,7 @@ function showKeys(){
       [T("//"), "날짜 넣기"], [T(":"), "이모지 고르기 (앞에 띄어쓰기)"], [T("/"), "넣기 메뉴 (앞에 띄어쓰기)"]])
     + sec("넣기 메뉴 — / 뒤에 영어로 쳐도 돼요", [
       [T("/expand"), "접기"], [T("/status"), "상태 배지"], [T("/date"), "날짜"], [T("/decision"), "결정"], [T("/action"), "할 일"], [T("/toc"), "목차"],
-      [T("/layout"), "2단·3단 나누기"], [T("/include"), "다른 페이지 내용 불러오기"], [T("/flowchart"), "플로우차트"], [T("/gantt"), "간트 차트 (일정)"], [T("/timeline"), "타임라인 (몽타주처럼 초 단위 스테이트·노티파이)"], [T("/options"), "옵션 패널 (설정 창 예시)"], [T("/side"), "나란히 놓기 (이미지·패널 옆에)"], [T("/panel"), "패널 5종"], [T("/code"), "코드 블록"], [T("/quote"), "인용"],
+      [T("/layout"), "2단·3단 나누기"], [T("/include"), "다른 페이지 내용 불러오기"], [T("/flowchart"), "플로우차트"], [T("/gantt"), "간트 차트 (일정)"], [T("/timeline"), "타임라인 (초 단위 스테이트·노티파이)"], [T("/options"), "옵션 패널 (설정 창 예시)"], [T("/side"), "나란히 놓기 (이미지·패널 옆에)"], [T("/panel"), "패널 5종"], [T("/code"), "코드 블록"], [T("/quote"), "인용"],
       [T("/divider"), "구분선"], [T("/table"), "표"], [T("/image"), "이미지·영상"], [T("/emoji"), "이모지"], [T("/heading"), "제목 1~6"]]);
   const right = sec("편집 단축키", [
       [K("Mod+B") + " " + K("Mod+I") + " " + K("Mod+U"), "굵게 · 기울임 · 밑줄"], [K("Mod+Shift+S"), "취소선"], [K("Mod+Shift+M"), "코드"],
@@ -1959,7 +1959,7 @@ function openGanttEditor(block, isNew){
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); m.querySelector('[data-ge="ok"]').click(); } });
   rows(); preview();
 }
-/* ───────── 타임라인 (몽타주처럼: 초 단위, 트랙마다 스테이트 막대·노티파이 ◆) ─────────
+/* ───────── 타임라인 (초 단위, 트랙마다 스테이트 막대·노티파이 ◆) ─────────
    data-tline = {title, items:[{id, g 묶음, t 트랙, n 이름, s 시작초, e 끝초(없으면 노티파이), c 색, note}]}
    트랙 순서 = 위가 우선순위 높음. 재생 헤드를 옮기면 그 순간 켜진 것·이기는 것(맨 위)을 보여 줌 */
 const tnum = v => { const x = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isFinite(x) && x >= 0 && x < 100000 ? Math.round(x * 1000) / 1000 : null; };
@@ -3276,7 +3276,7 @@ function wireEditor(id, isNew){
     else if (a === "hlm") { saveSel(); showMenu([{ head: "형광펜 색" }, ...HL.map(([k, l]) => ({ label: l, run: () => { hlLast = k; try { localStorage.setItem("wiki-hl", k); } catch {} paintHlBtn(); restoreSel(); snapNow(); toggleMark(k); ed.focus(); } })), "-", { label: "형광펜 지우기", run: () => { restoreSel(); snapNow(); toggleMark(null); ed.focus(); } }], btn); }
     else if (a === "keys") showKeys();
     else if (a === "more") { const rect = btn;
-      showMenu([{ head: "더 넣기 (/ 메뉴에도 있어요)" }, ...[["접기", "expand"], ["상태", "status"], ["날짜", "date"], ["결정", "decision"], ["목차", "toc"], ["2단 레이아웃", "layout2"], ["3단 레이아웃", "layout3"], ["페이지 불러오기", "include"], ["플로우차트", "flow"], ["간트 차트", "gantt"], ["타임라인 (몽타주)", "tline"], ["옵션 패널", "opts"], ["나란히 놓기", "side"], ["이모지", "emoji"]]
+      showMenu([{ head: "더 넣기 (/ 메뉴에도 있어요)" }, ...[["접기", "expand"], ["상태", "status"], ["날짜", "date"], ["결정", "decision"], ["목차", "toc"], ["2단 레이아웃", "layout2"], ["3단 레이아웃", "layout3"], ["페이지 불러오기", "include"], ["플로우차트", "flow"], ["간트 차트", "gantt"], ["타임라인", "tline"], ["옵션 패널", "opts"], ["나란히 놓기", "side"], ["이모지", "emoji"]]
         .map(([l, k]) => ({ label: l, run: () => { restoreSel(); insertKind(k); } }))], rect); }
     else if (a === "check") { const ul = document.createElement("ul"); ul.className = "check"; ul.innerHTML = "<li><br></li>"; insertBlock(ul, ul.firstChild); }
     else if (a === "quote") document.execCommand("formatBlock", false, "<blockquote>");
@@ -3486,7 +3486,7 @@ function openSlash(node, off, kind){
 const SLASH = [["제목 1", "h1", "heading"], ["제목 2", "h2", "heading"], ["제목 3", "h3", "heading"], ["제목 4", "h4", "heading"], ["제목 5", "h5", "heading"], ["제목 6", "h6", "heading"],
   ["표", "table", "table 테이블"], ["이미지·영상", "image", "image media 그림 사진"], ["할 일", "check", "action task 체크"], ["결정", "decision", "decision"],
   ["날짜", "date", "date"], ["상태", "status", "status lozenge 배지"], ["접기", "expand", "expand 펼치기 토글"], ["목차", "toc", "toc contents"],
-  ["2단 레이아웃", "layout2", "layout column 단 칼럼"], ["3단 레이아웃", "layout3", "layout column 단 칼럼"], ["페이지 불러오기", "include", "include excerpt 발췌"], ["옵션 패널", "opts", "options option inspector 옵션 설정창 파라미터"], ["나란히 놓기", "side", "side row 나란히 옆에 옆으로"], ["플로우차트", "flow", "flowchart chart diagram 순서도 흐름도 차트"], ["간트 차트", "gantt", "gantt schedule 일정 차트"], ["타임라인 (몽타주)", "tline", "timeline montage notify state 타임라인 몽타주 노티파이 스테이트 시퀀스 흐름 순서 카메라"], ["이모지", "emoji", "emoji"],
+  ["2단 레이아웃", "layout2", "layout column 단 칼럼"], ["3단 레이아웃", "layout3", "layout column 단 칼럼"], ["페이지 불러오기", "include", "include excerpt 발췌"], ["옵션 패널", "opts", "options option inspector 옵션 설정창 파라미터"], ["나란히 놓기", "side", "side row 나란히 옆에 옆으로"], ["플로우차트", "flow", "flowchart chart diagram 순서도 흐름도 차트"], ["간트 차트", "gantt", "gantt schedule 일정 차트"], ["타임라인", "tline", "timeline montage notify state 타임라인 노티파이 스테이트 시퀀스 흐름 순서 카메라"], ["이모지", "emoji", "emoji"],
   ["정보 패널", "p-info", "panel info"], ["메모 패널", "p-note", "panel note"], ["주의 패널", "p-warn", "panel warning"], ["성공 패널", "p-ok", "panel success"], ["오류 패널", "p-err", "panel error"],
   ["코드 블록", "pre", "code"], ["인용", "quote", "quote"], ["구분선", "hr", "divider rule"], ["글머리 목록", "ul", "bullet list"], ["번호 목록", "ol", "numbered list"], ["페이지 링크", "plink", "link page"]];
 function pickQuery(){
