@@ -253,3 +253,4 @@
 - 순서: 옛 위키에서 백업 내려받기 → 새 프로젝트(Firestore·Auth 구글/이메일·웹앱·승인된 도메인 ththys.github.io) → 규칙 게시 → `config.js` firebase 값 교체 → 관리자로 로그인 → 백업 가져오기. 이메일 가입 팀원은 새로 가입(팀원 목록은 옮겨져서 승인은 안 해도 됨).
 - 파일 없이 옮기기: config.js에 `firebaseFrom`(예전 프로젝트 값)을 넣으면 팀원 관리에 "↪ 예전 프로젝트에서 바로 가져오기" — 두 번째 Firebase 앱("old")으로 구글/이메일 로그인 → `bkCollect`로 읽고 `bkWrite`로 지금 프로젝트에 씀.
 - 2026-11-30: config.js를 위키 전용 프로젝트 `design-wiki-a7fb4`로 바꿈, `firebaseFrom`=monster-ref (옮긴 뒤 지워도 됨).
+- 보안 점검(2026-11-30): `wiki_meta/settings`는 로그인 전에도 읽히는 문서라 이메일을 안 남김(가입 막기 저장·옮기기 모두 `{signupClosed, at}`만). 사진(JPEG·PNG)은 올리기 전 캔버스로 다시 그려 EXIF(촬영 위치·기기) 제거 + 긴 변 2560px(`cleanImage`). GIF·WEBP·영상은 그대로(EXIF 남을 수 있음).

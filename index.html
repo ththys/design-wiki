@@ -2892,10 +2892,11 @@ const bkPlain = v => v && typeof v === "object" ? (typeof v.toMillis === "functi
 const bkRevive = v => v && typeof v === "object" ? (Array.isArray(v) ? v.map(bkRevive) : "__ts" in v && Object.keys(v).length === 1 ? firebase.firestore.Timestamp.fromMillis(v.__ts) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bkRevive(x)]))) : v;
 async function bkCollect(db, msg){ const data = {};
   for (const c of BK_COLS) { msg.textContent = c + " 읽는 중…"; const sn = await db.collection(c).get(); data[c] = sn.docs.map(d => ({ id: d.id, d: bkPlain(d.data()) })); }
-  data.wiki_meta = []; for (const id of BK_META) { try { const d = await db.collection("wiki_meta").doc(id).get(); if (d.exists) data.wiki_meta.push({ id, d: bkPlain(d.data()) }); } catch {} }
+  data.wiki_meta = []; for (const id of BK_META) { try { const d = await db.collection("wiki_meta").doc(id).get(); if (!d.exists) continue; const v = d.data();
+      data.wiki_meta.push({ id, d: id === "settings" ? { signupClosed: !!v.signupClosed, at: Date.now() } : bkPlain(v) }); } catch {} }
   return data; }
 async function bkWrite(D, msg){ const jobs = []; [...BK_COLS, "wiki_meta"].forEach(c => (D[c] || []).forEach(x => { if (x && x.id && x.d) jobs.push([c, x.id, x.d]); })); let done = 0;
-  for (let i = 0; i < jobs.length; i += 400) { const bt = fs.batch(); jobs.slice(i, i + 400).forEach(([c, id, d]) => bt.set(fs.collection(c).doc(id), bkRevive(d), c === "wiki_meta" ? { merge: true } : undefined)); await bt.commit(); done += Math.min(400, jobs.length - i); msg.textContent = `가져오는 중… ${done} / ${jobs.length}`; }
+  for (let i = 0; i < jobs.length; i += 400) { const bt = fs.batch(); jobs.slice(i, i + 400).forEach(([c, id, d]) => { if (c === "wiki_meta" && id === "settings") d = { signupClosed: !!d.signupClosed, at: Date.now() }; bt.set(fs.collection(c).doc(id), bkRevive(d), c === "wiki_meta" && id !== "settings" ? { merge: true } : undefined); }); await bt.commit(); done += Math.min(400, jobs.length - i); msg.textContent = `가져오는 중… ${done} / ${jobs.length}`; }
   return jobs.length; }
 /* 파일 없이 바로: 예전 Firebase 프로젝트(config의 firebaseFrom)에 한 번 더 로그인해서 읽고, 지금 프로젝트에 씀 */
 function migrateFromOld(msg){
@@ -3682,8 +3683,17 @@ function cloudUpload(file, onp){
   });
 }
 const readURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+/* 사진 속 촬영 위치·기기 정보(EXIF)를 지우려고 JPEG·PNG는 다시 그려서 올림 (긴 변 2560px까지) — 움짤·WEBP·영상은 그대로 */
+async function cleanImage(f){
+  if (!/^image\/(jpeg|png)$/.test(f.type) || typeof createImageBitmap !== "function") return f;
+  try { const bm = await createImageBitmap(f, { imageOrientation: "from-image" }), k = Math.min(1, 2560 / Math.max(bm.width, bm.height)), w = Math.round(bm.width * k), h = Math.round(bm.height * k);
+    const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(bm, 0, 0, w, h); bm.close && bm.close();
+    const type = f.type === "image/png" ? "image/png" : "image/jpeg", b = await new Promise(r => c.toBlob(r, type, .9)); if (!b) return f;
+    const out = new File([b], f.name.replace(/\.\w+$/, "") + (type === "image/png" ? ".png" : ".jpg"), { type });
+    return out.size < f.size * 1.3 || k < 1 ? out : (type === "image/jpeg" ? out : f); /* PNG가 다시 그려 더 커지면 원본 */
+  } catch { return f; } }
 async function uploadFiles(files){
-  for (const f of files) {
+  for (let f of files) { f = await cleanImage(f);
     if (f.size > (/^video/.test(f.type) ? 100 : 10) * 1024 * 1024) { toast(`${f.name}: 너무 커요 (이미지 10MB, 영상 100MB까지)`); continue; }
     { const s0 = getSelection(); if (!(s0.rangeCount && ed && ed.contains(s0.anchorNode))) restoreSel(); } const spot = inlineSpot(); let fig;
     if (spot) { snapNow(); fig = document.createElement("span"); fig.className = "ifig w-m"; fig.contentEditable = "false"; fig.innerHTML = `<span class="uping">올리는 중… 0%</span>`;
@@ -3863,7 +3873,7 @@ function showMembers(){
     <div class="fe-row"><button class="btn primary" id="bkOut">⬇ 백업 내려받기</button><label class="btn" style="cursor:pointer">⬆ 백업 가져오기<input type="file" accept=".json,application/json" id="bkIn" hidden></label>${CFG.firebaseFrom && CFG.firebaseFrom.projectId && CFG.firebaseFrom.projectId !== (CFG.firebase || {}).projectId ? `<button class="btn primary" id="bkMig">↪ ${esc(CFG.firebaseFrom.projectId)}에서 바로 가져오기</button>` : ""}<span id="bkMsg" style="color:var(--sub);font-size:13px"></span></div></div></div>`;
   $("#bkOut").onclick = () => backupWiki($("#bkOut"), $("#bkMsg")); if ($("#bkMig")) $("#bkMig").onclick = () => migrateFromOld($("#bkMsg")); $("#bkIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restoreWiki(f, $("#bkMsg")); };
   $("#sgToggle").onclick = async () => { const next = !signupClosed, b = $("#sgToggle"); b.disabled = true;
-    try { await SETTINGS().set({ signupClosed: next, at: Date.now(), by: me().email }, { merge: true }); signupClosed = next; toast(next ? "가입 신청을 막았어요" : "가입 신청을 다시 받아요"); showMembers(); }
+    try { await SETTINGS().set({ signupClosed: next, at: Date.now() }); /* 누구나 읽는 문서라 이메일 등은 안 남김 */ signupClosed = next; toast(next ? "가입 신청을 막았어요" : "가입 신청을 다시 받아요"); showMembers(); }
     catch (ex) { b.disabled = false; toast("바꾸지 못했어요: " + (/permission/i.test(ex.code || "") ? "Firestore 규칙에 wiki_meta/settings 부분을 넣어 주세요" : (ex.code || ""))); } };
   const approve = async (r, b) => { if (b) { b.disabled = true; b.textContent = "승인 중…"; }
     try { const bt = fs.batch(); bt.set(fs.collection("wiki_members").doc(r.email.toLowerCase()), { name: r.name || "", at: Date.now(), by: me().email }); bt.delete(fs.collection("wiki_requests").doc(r.uid)); await bt.commit(); toast(`${r.name || r.email}님을 승인했어요`); }

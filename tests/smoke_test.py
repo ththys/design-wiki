@@ -110,7 +110,7 @@ with sync_playwright() as p:
     pg.goto(URL + f"#/p/{cid}/edit"); pg.wait_for_timeout(200); pg.locator("#ed > p").last.click(); pg.keyboard.press("End"); pg.keyboard.press("Enter")
     png = os.path.join(tempfile.mkdtemp(), "a.png")
     import base64; open(png, "wb").write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
-    pg.set_input_files("#edFile", png); pg.wait_for_timeout(300)
+    pg.set_input_files("#edFile", png); pg.wait_for_timeout(900)
     img = pg.locator("#ed figure img").count() == 1
     pg.locator("#ed figure img").click(); pg.wait_for_timeout(100); pg.click('.figbar [data-w="s"]'); pg.wait_for_timeout(50)
     pg.click("#edSave"); pg.wait_for_timeout(300)
@@ -882,6 +882,13 @@ with sync_playwright() as p:
     fp = dl.value.path(); bk = json.load(open(fp, encoding="utf8"))
     conv = pg.evaluate("bkPlain({ a: { toMillis: () => 5 }, b: [1, { c: 2 }] })")
     check("백업 내려받기: 디자인 위키 파일·페이지 들어 있음·시간 값 변환", bk.get("app") == "design-wiki" and len(bk.get("local", {}).get("pages", [])) > 3 and conv == {"a": {"__ts": 5}, "b": [1, {"c": 2}]}, f"{bk.get('app')},{list(bk.get('local', {}).keys())},{conv}")
+
+    # 55) 사진 올리기 전 다시 그리기(위치정보 지움·큰 사진 줄임) / 설정 문서에 이메일 안 남김
+    r = pg.evaluate("""(async () => { const c = document.createElement('canvas'); c.width = 4000; c.height = 1000; c.getContext('2d').fillRect(0, 0, 10, 10);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .9)); const f = new File([b], 'IMG_0001.JPG', { type: 'image/jpeg' }); const o = await cleanImage(f);
+      const bm = await createImageBitmap(o); const g = new File([b], 'a.gif', { type: 'image/gif' }); return [o !== f, o.type, bm.width, (await cleanImage(g)) === g]; })()""")
+    src_ok = "by: me().email }, { merge: true })" not in open(ROOT + "/index.html", encoding="utf8").read()
+    check("사진 다시 그려 올림(2560px로 줄임·GIF는 그대로)·설정에 이메일 안 남김", r == [True, "image/jpeg", 2560, True] and src_ok, f"{r},{src_ok}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
