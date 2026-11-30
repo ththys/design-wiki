@@ -3255,8 +3255,14 @@ async function showHistory(id){
   draw();
   $("#hRestore").onclick = async () => { const h = all[pick]; if (h.current) return; closeModal(); await savePageContent(id, h.title, h.html, true); toast(`버전 ${h.version}으로 되돌렸어요`); };
 }
+/* 맨 끝에 Enter로 생긴 빈 줄들은 저장하지 않음 (칸·목록 끝의 빈 줄바꿈도) */
+function trimTail(html){
+  const t = document.createElement("template"); t.innerHTML = html; const empty = n => n.nodeType === 3 ? !n.data.replace(/[\s\u00a0\u200b]/g, "") : n.nodeType === 1 && /^(P|DIV|BR)$/.test(n.tagName) && !n.textContent.replace(/[\s\u00a0\u200b]/g, "") && !n.querySelector("img,video,iframe,hr,table,time,span.status,span.mention,span.ick,div.flow,div.gantt,div.tline,div.opts,div.toc,div.include");
+  const strip = box => { let x; while ((x = box.lastChild) && empty(x)) x.remove(); };
+  strip(t.content); t.content.querySelectorAll("td,th,li,blockquote,div.col,div.xbody,div.panel").forEach(b => { let x; while ((x = b.lastChild) && b.childNodes.length > 1 && (x.nodeName === "BR" || (x.nodeType === 3 && !x.data.trim()))) x.remove(); strip(b); if (!b.childNodes.length && /^T[DH]$/.test(b.nodeName)) b.innerHTML = ""; });
+  return t.innerHTML; }
 async function savePageContent(id, title, html, restore){
-  const p = byId(id), t = Date.now(), m = me(), clean = sanitize(html);
+  const p = byId(id), t = Date.now(), m = me(), clean = trimTail(sanitize(html));
   if (p && (p.html || p.title)) await store.addHistory({ pageId: id, title: p.title || "", html: p.html || "", version: p.version || 1, at: p.updatedAt || t, by: p.updatedBy || m });
   await store.savePage(id, { title: title.trim() || "제목 없음", html: clean, text: plainOf(clean).slice(0, 20000), links: linksOf(clean), updatedAt: t, updatedBy: m, version: (p && p.version || 0) + 1 });
 }
@@ -3286,7 +3292,7 @@ document.addEventListener("keydown", e => { if (!curSave || !editing || !(e.ctrl
   if ((!e.shiftKey && e.code === "KeyS") || e.code === "Enter" || e.code === "NumpadEnter") { e.preventDefault(); curSave(); } });
 function stopEdit(){ curSave = null; editing = null; clearInterval(draftT); ed = null; document.querySelectorAll(".figbar,.tblbar,.figrz").forEach(x => x.remove()); selFigEl = null; }
 const draftKey = id => "wiki-draft:" + id;
-function editDirty(){ if (!ed) return false; return (edTitle.value + "\u0001" + sanitize(ed.innerHTML)) !== edBase; }
+function editDirty(){ if (!ed) return false; return (edTitle.value + "\u0001" + trimTail(sanitize(ed.innerHTML))) !== edBase; }
 function openEditor(p, isNew){
   renderTree();
   const parent = isNew ? (editing.parent ? byId(editing.parent) : null) : null;
@@ -3314,8 +3320,9 @@ function openEditor(p, isNew){
   ed = $("#ed"); edTitle = $("#edTitle");
   try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch {}
   ed.innerHTML = sanitize(p.html) || "<p><br></p>";
+  { const l = ed.lastElementChild; if (!l || !/^(P|H[1-6])$/.test(l.tagName)) ed.insertAdjacentHTML("beforeend", "<p><br></p>"); } /* 끝에 쓸 자리 (저장할 땐 빠짐) */
   fixLinks(ed); prepEditor(ed); ed.querySelectorAll("video").forEach(v => v.removeAttribute("autoplay"));
-  edBase = edTitle.value + "\u0001" + sanitize(ed.innerHTML);
+  edBase = edTitle.value + "\u0001" + trimTail(sanitize(ed.innerHTML));
   /* 임시 저장 되살리기 */
   try { const dr = JSON.parse(localStorage.getItem(draftKey(p.id)) || "null");
     if (dr && dr.at > (p.updatedAt || 0) && (dr.title !== p.title || dr.html !== sanitize(p.html))) {

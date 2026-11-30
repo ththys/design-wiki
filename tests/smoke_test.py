@@ -889,6 +889,10 @@ with sync_playwright() as p:
       const bm = await createImageBitmap(o); const g = new File([b], 'a.gif', { type: 'image/gif' }); return [o !== f, o.type, bm.width, (await cleanImage(g)) === g]; })()""")
     src_ok = "by: me().email }, { merge: true })" not in open(ROOT + "/index.html", encoding="utf8").read()
     check("사진 다시 그려 올림(2560px로 줄임·GIF는 그대로)·설정에 이메일 안 남김", r == [True, "image/jpeg", 2560, True] and src_ok, f"{r},{src_ok}")
+
+    # 56) 맨 끝 빈 줄(Enter)은 저장 안 함
+    out = pg.evaluate("trimTail('<p>가</p><ul><li>나<br></li></ul><table><tbody><tr><td>x<br></td><td><br></td></tr></tbody></table><p><br></p><p>&nbsp;</p><p><br></p>')")
+    check("맨 끝 빈 줄·칸 끝 줄바꿈 안 남김", out == '<p>가</p><ul><li>나</li></ul><table><tbody><tr><td>x</td><td></td></tr></tbody></table>', out)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

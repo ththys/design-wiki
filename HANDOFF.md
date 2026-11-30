@@ -254,3 +254,4 @@
 - 파일 없이 옮기기: config.js에 `firebaseFrom`(예전 프로젝트 값)을 넣으면 팀원 관리에 "↪ 예전 프로젝트에서 바로 가져오기" — 두 번째 Firebase 앱("old")으로 구글/이메일 로그인 → `bkCollect`로 읽고 `bkWrite`로 지금 프로젝트에 씀.
 - 2026-11-30: config.js를 위키 전용 프로젝트 `design-wiki-a7fb4`로 바꿈, `firebaseFrom`=monster-ref (옮긴 뒤 지워도 됨).
 - 보안 점검(2026-11-30): `wiki_meta/settings`는 로그인 전에도 읽히는 문서라 이메일을 안 남김(가입 막기 저장·옮기기 모두 `{signupClosed, at}`만). 사진(JPEG·PNG)은 올리기 전 캔버스로 다시 그려 EXIF(촬영 위치·기기) 제거 + 긴 변 2560px(`cleanImage`). GIF·WEBP·영상은 그대로(EXIF 남을 수 있음).
+- 저장할 때 `trimTail`: 페이지 맨 끝 빈 줄들, 표 칸·목록·패널 끝의 빈 줄바꿈 제거. 편집 열 때 끝이 블록(표·차트 등)이면 쓸 자리용 빈 줄을 붙이고(저장 땐 빠짐), 바뀜 비교도 trimTail 기준.
