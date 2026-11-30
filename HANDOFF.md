@@ -251,3 +251,4 @@
 - 팀원 관리 화면 맨 아래 **백업 · 옮기기**: `backupWiki` (wiki_pages·wiki_history·wiki_comments·wiki_members + wiki_meta/settings·people → JSON, Timestamp는 `{__ts}`), `restoreWiki` (400개씩 batch set, 같은 id 덮어씀). 알림(wiki_notes)·즐겨찾기(wiki_favs, uid 기준)·가입 요청은 안 옮김. 이 브라우저 모드는 localStorage 통째.
 - 새 프로젝트 규칙: `firestore.rules.wiki-own.txt` (전체 파일, 위키만). 댓글 create에 관리자 예외(남의 댓글도 가져오기 가능) — 기존 `firestore.rules.wiki.txt`에도 같은 줄 반영.
 - 순서: 옛 위키에서 백업 내려받기 → 새 프로젝트(Firestore·Auth 구글/이메일·웹앱·승인된 도메인 ththys.github.io) → 규칙 게시 → `config.js` firebase 값 교체 → 관리자로 로그인 → 백업 가져오기. 이메일 가입 팀원은 새로 가입(팀원 목록은 옮겨져서 승인은 안 해도 됨).
+- 파일 없이 옮기기: config.js에 `firebaseFrom`(예전 프로젝트 값)을 넣으면 팀원 관리에 "↪ 예전 프로젝트에서 바로 가져오기" — 두 번째 Firebase 앱("old")으로 구글/이메일 로그인 → `bkCollect`로 읽고 `bkWrite`로 지금 프로젝트에 씀.
