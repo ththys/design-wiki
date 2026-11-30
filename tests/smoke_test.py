@@ -858,6 +858,22 @@ with sync_playwright() as p:
     hb = pg.locator("#pDoc .tl-st", has_text="공격").locator(".tl-hb").count() == 1
     st_w = pg.locator("#pDoc .tl-st", has_text="공격").bounding_box()["width"]; hb_w = pg.locator("#pDoc .tl-hb").bounding_box()["width"]
     check("타임라인: 같은 트랙에 두 막대·뒤 빗금 0.5초(막대의 절반)", one_row and hb and abs(hb_w - st_w / 2) < 3, f"{one_row},{hb},{st_w},{hb_w}")
+
+    # 53) 언리얼 데이터 테이블 CSV·JSON·(Key=Value) 붙여 넣기 → 표
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "데이터 테이블"); pg.click("#ed")
+    csv = '---,Damage,Name,Tags\nRow_1,10.000000,"Slash, heavy","(A=1)"\nRow_2,2.500000,Thrust,\n'
+    js = '[{"Name":"Row_1","Damage":10.0,"Hit":{"X":1,"Y":2}},{"Name":"Row_2","Damage":2.5}]'
+    st = '(MoveDistance=1000,MoveTime=2.000000,Curve=(X=1.000000,Y=0.500000),bPassThrough=False)'
+    g = pg.evaluate("a => a.map(t => dataGrid(t))", [csv, js, st, "그냥 문장, 쉼표 하나\n두 번째 줄"])
+    ok_csv = g[0] == [["Name", "Damage", "Name", "Tags"], ["Row_1", "10", "Slash, heavy", "(A=1)"], ["Row_2", "2.5", "Thrust", ""]]
+    ok_js = g[1][0] == ["Name", "Damage", "Hit"] and g[1][1][2] == '{"X":1,"Y":2}' and g[1][2][1] == "2.5"
+    ok_st = g[2][0] == ["이름", "값"] and ["MoveTime", "2"] in g[2] and ["Curve", "(X=1.000000,Y=0.500000)"] in g[2]
+    ok_txt = g[3] is None
+    pg.evaluate("t => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.querySelector('#ed').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }", csv)
+    pg.wait_for_timeout(150); tbl = pg.locator("#ed table th").count() == 4 and pg.locator("#ed table tbody tr").count() == 2
+    check("언리얼 CSV·JSON·구조체 글 → 표 / 보통 글은 그대로", ok_csv and ok_js and ok_st and ok_txt and tbl, f"{g},{tbl}")
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
