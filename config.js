@@ -4,9 +4,20 @@ window.WIKI_CONFIG = {
   // 위키 이름 (상단·사이드바에 보임)
   spaceName: "디자인 위키",
 
-  // 데이터 저장 (Firebase) — 레퍼런스 아카이브와 같은 프로젝트, 다른 칸(wiki_pages 등)에 저장
+  // 데이터 저장 (Firebase) — 위키 전용 프로젝트
   // 비워 두면 "이 브라우저에만 저장" 모드로 동작합니다.
   firebase: {
+    apiKey: "AIzaSyDeT3j1ay72SLo75LLJ0zzCJiFx4dLH3cU",
+    authDomain: "design-wiki-a7fb4.firebaseapp.com",
+    projectId: "design-wiki-a7fb4",
+    storageBucket: "design-wiki-a7fb4.firebasestorage.app",
+    messagingSenderId: "968561730259",
+    appId: "1:968561730259:web:73f689faf509699fafaa26"
+  },
+
+  // 예전 프로젝트 (레퍼런스 아카이브와 같이 쓰던 곳). 팀원 관리 > "바로 가져오기"에서 내용을 옮겨 올 때만 써요.
+  // 다 옮긴 뒤에는 지워도 돼요.
+  firebaseFrom: {
     apiKey: "AIzaSyBt75WCkZe-gdOoLHd23_19Mq6VD2ua89s",
     authDomain: "monster-ref.firebaseapp.com",
     projectId: "monster-ref",
