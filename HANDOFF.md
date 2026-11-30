@@ -246,3 +246,8 @@
 - 타임라인 빗금: 막대마다 앞 빗금 `bi`·뒤 빗금 `bo`(초) → 막대 앞·끝에 사선 무늬(`.tl-hb`). 헤드가 빗금 안이면 "빗금 구간" 표시, 흐름 목록에 ▨ 앞 빗금 끝 / 뒤 빗금 시작. 같은 줄에 여러 막대 = 트랙 이름 같게.
 - 색 15가지: `FLOW_COLORS`에 분홍 pink·하늘 sky·청록 teal·연두 lime·갈색 brown·남색 navy·자주 magenta·검정 black 추가 (플로우 상자·선·화살표, 간트, 타임라인, 색 견본 공통). 새 색 넣을 땐 "/* 추가 색 */" CSS 줄도 같이.
 - 언리얼 데이터 → 표: 편집기에 글로 붙여 넣으면 `dataGrid`가 알아봄 — 데이터 테이블 CSV(첫 칸 ---), JSON 내보내기(배열/객체), 엑셀 탭, 복사한 구조체 글 `(Key=Value,...)`(한 줄=이름/값 표, 여러 줄=열 표). 10.000000 → 10. .csv/.json/.tsv/.txt 파일을 끌어 놓아도 표(2MB까지). 보통 문장은 그대로(두 줄 이상·열 수 같아야 표).
+
+## Firebase 프로젝트 옮기기 (monster-ref → 위키 전용)
+- 팀원 관리 화면 맨 아래 **백업 · 옮기기**: `backupWiki` (wiki_pages·wiki_history·wiki_comments·wiki_members + wiki_meta/settings·people → JSON, Timestamp는 `{__ts}`), `restoreWiki` (400개씩 batch set, 같은 id 덮어씀). 알림(wiki_notes)·즐겨찾기(wiki_favs, uid 기준)·가입 요청은 안 옮김. 이 브라우저 모드는 localStorage 통째.
+- 새 프로젝트 규칙: `firestore.rules.wiki-own.txt` (전체 파일, 위키만). 댓글 create에 관리자 예외(남의 댓글도 가져오기 가능) — 기존 `firestore.rules.wiki.txt`에도 같은 줄 반영.
+- 순서: 옛 위키에서 백업 내려받기 → 새 프로젝트(Firestore·Auth 구글/이메일·웹앱·승인된 도메인 ththys.github.io) → 규칙 게시 → `config.js` firebase 값 교체 → 관리자로 로그인 → 백업 가져오기. 이메일 가입 팀원은 새로 가입(팀원 목록은 옮겨져서 승인은 안 해도 됨).

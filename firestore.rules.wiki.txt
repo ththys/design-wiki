@@ -21,7 +21,7 @@
     }
     match /wiki_comments/{id} {
       allow read: if isWikiTeam();
-      allow create: if isWikiTeam() && request.resource.data.by.email == request.auth.token.email;
+      allow create: if isWikiTeam() && (request.resource.data.by.email == request.auth.token.email || isWikiAdmin()); // 관리자: 백업 가져오기
       // 편집(본인 글은 화면에서만 편집 단추), 할 일 체크·반응은 팀 누구나. 작성자·페이지·시간은 못 바꿈
       allow update: if isWikiTeam() && request.resource.data.by == resource.data.by
         && request.resource.data.pageId == resource.data.pageId && request.resource.data.at == resource.data.at;

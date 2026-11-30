@@ -1,3 +1,4 @@
+import json
 """디자인 위키 스모크 테스트 (이 브라우저 저장 모드: 주소 뒤 ?local)
 실행: python tests/smoke_test.py
 """
@@ -874,6 +875,13 @@ with sync_playwright() as p:
     check("언리얼 CSV·JSON·구조체 글 → 표 / 보통 글은 그대로", ok_csv and ok_js and ok_st and ok_txt and tbl, f"{g},{tbl}")
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 54) 백업 내려받기(이 브라우저 모드) → 파일 내용 확인
+    with pg.expect_download() as dl:
+        pg.evaluate("(() => { const b = document.createElement('button'), m = document.createElement('span'); backupWiki(b, m); })()")
+    fp = dl.value.path(); bk = json.load(open(fp, encoding="utf8"))
+    conv = pg.evaluate("bkPlain({ a: { toMillis: () => 5 }, b: [1, { c: 2 }] })")
+    check("백업 내려받기: 디자인 위키 파일·페이지 들어 있음·시간 값 변환", bk.get("app") == "design-wiki" and len(bk.get("local", {}).get("pages", [])) > 3 and conv == {"a": {"__ts": 5}, "b": [1, {"c": 2}]}, f"{bk.get('app')},{list(bk.get('local', {}).keys())},{conv}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

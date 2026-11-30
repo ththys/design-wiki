@@ -2886,6 +2886,40 @@ function dataGrid(t){ /* 글 → [머리, ...줄] 또는 null */
 }
 function gridTable(g){ const [hd, ...rs] = g; return `<table><thead><tr>${hd.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rs.map(r => `<tr>${r.map(c => `<td>${esc(c) || "<br>"}</td>`).join("")}</tr>`).join("")}</tbody></table><p><br></p>`; }
 
+/* ───────── 백업 내려받기 / 가져오기 (다른 Firebase 프로젝트로 옮기기) ───────── */
+const BK_COLS = ["wiki_pages", "wiki_history", "wiki_comments", "wiki_members"], BK_META = ["settings", "people"];
+const bkPlain = v => v && typeof v === "object" ? (typeof v.toMillis === "function" ? { __ts: v.toMillis() } : Array.isArray(v) ? v.map(bkPlain) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bkPlain(x)]))) : v;
+const bkRevive = v => v && typeof v === "object" ? (Array.isArray(v) ? v.map(bkRevive) : "__ts" in v && Object.keys(v).length === 1 ? firebase.firestore.Timestamp.fromMillis(v.__ts) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, bkRevive(x)]))) : v;
+async function backupWiki(btn, msg){
+  btn.disabled = true; const out = { app: "design-wiki", v: 1, at: Date.now(), from: mode === "cloud" ? ((CFG.firebase || {}).projectId || "") : "local", data: {} };
+  try {
+    if (mode === "cloud") {
+      for (const c of BK_COLS) { msg.textContent = c + " 읽는 중…"; const sn = await fs.collection(c).get(); out.data[c] = sn.docs.map(d => ({ id: d.id, d: bkPlain(d.data()) })); }
+      out.data.wiki_meta = []; for (const id of BK_META) { try { const d = await fs.collection("wiki_meta").doc(id).get(); if (d.exists) out.data.wiki_meta.push({ id, d: bkPlain(d.data()) }); } catch {} }
+    } else out.local = JSON.parse(localStorage.getItem(LS) || "{}");
+    const blob = new Blob([JSON.stringify(out)], { type: "application/json" }), a = document.createElement("a"), dt = new Date();
+    a.href = URL.createObjectURL(blob); a.download = `design-wiki-backup-${dt.getFullYear()}${pad2(dt.getMonth() + 1)}${pad2(dt.getDate())}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const cnt = out.data.wiki_pages ? `페이지 ${out.data.wiki_pages.length} · 히스토리 ${out.data.wiki_history.length} · 댓글 ${out.data.wiki_comments.length} · 팀원 ${out.data.wiki_members.length}` : "이 브라우저 데이터";
+    msg.textContent = "내려받았어요 — " + cnt; toast("백업 파일을 내려받았어요");
+  } catch (ex) { msg.textContent = ""; toast("백업하지 못했어요: " + (ex.code || ex.message || "")); }
+  btn.disabled = false;
+}
+async function restoreWiki(file, msg){
+  let b; try { b = JSON.parse(await file.text()); } catch { toast("백업 파일이 아니에요"); return; }
+  if (!b || b.app !== "design-wiki") { toast("디자인 위키 백업 파일이 아니에요"); return; }
+  if (mode !== "cloud") { if (!b.local) { toast("클라우드 백업은 클라우드 위키에서 가져와 주세요"); return; }
+    askModal("이 브라우저 위키를 백업으로 바꿀까요?", "지금 이 브라우저에 있는 내용은 백업 내용으로 바뀌어요.", "가져오기", () => { localStorage.setItem(LS, JSON.stringify(b.local)); location.reload(); }, true); return; }
+  const D = b.data || {}, n = c => (D[c] || []).length;
+  askModal("백업을 가져올까요?", `<b>${esc(file.name)}</b> (${esc(b.from || "")} · ${new Date(b.at).toLocaleString()})<br>페이지 ${n("wiki_pages")} · 히스토리 ${n("wiki_history")} · 댓글 ${n("wiki_comments")} · 팀원 ${n("wiki_members")}<br><br>같은 페이지가 이미 있으면 백업 내용으로 덮어써요. 지운 건 없어요.`, "가져오기", async () => {
+    const jobs = []; [...BK_COLS, "wiki_meta"].forEach(c => (D[c] || []).forEach(x => { if (x && x.id && x.d) jobs.push([c, x.id, x.d]); }));
+    let done = 0;
+    try {
+      for (let i = 0; i < jobs.length; i += 400) { const bt = fs.batch(); jobs.slice(i, i + 400).forEach(([c, id, d]) => bt.set(fs.collection(c).doc(id), bkRevive(d), c === "wiki_meta" ? { merge: true } : undefined)); await bt.commit(); done += Math.min(400, jobs.length - i); msg.textContent = `가져오는 중… ${done} / ${jobs.length}`; }
+      msg.textContent = `다 가져왔어요 (${jobs.length}개)`; toast("백업을 가져왔어요");
+    } catch (ex) { msg.textContent = `${done} / ${jobs.length}에서 멈췄어요`; toast("가져오지 못했어요: " + (/permission/i.test(ex.code || "") ? "Firebase 규칙을 새 버전으로 게시해 주세요" : (ex.code || ex.message || ""))); }
+  });
+}
+
 const SHOW_BACKLINKS = false; /* 페이지 아래 "이 페이지를 링크한 곳" 목록 (다시 보이려면 true) */
 /* ───────── 라우팅 ───────── */
 function parseHash(){ const h = decodeURIComponent(location.hash.replace(/^#\/?/, "")); const [a, b, c] = h.split("/");
@@ -3808,7 +3842,10 @@ function showMembers(){
       <span class="pm"><b>${esc(r.name || "(이름 없음)")}</b><small>${esc(r.email)} · ${ago(r.at)} · ${r.provider === "google.com" ? "구글 계정" : "이메일 가입"}</small></span>
       <button class="btn sm primary" data-ok="${esc(r.uid)}">승인</button><button class="btn sm" data-no="${esc(r.uid)}">거절</button></div>`).join("")}</div>` : `<p style="color:var(--muted)">새 요청이 없어요.</p>`}</div>
   <div class="sec"><h3>팀원 ${members.length}</h3>${members.length ? `<div class="plist">${members.map(m => `<div class="mrow"><span class="avatar" style="cursor:default">${esc(initials(m.name || m.email))}</span>
-      <span class="pm"><b>${esc(m.name || m.email)}</b><small>${esc(m.email)} · ${ago(m.at)} 승인</small></span><button class="btn sm" data-rm="${esc(m.email)}">내보내기</button></div>`).join("")}</div>` : `<p style="color:var(--muted)">승인한 팀원이 아직 없어요. (규칙에 직접 적은 관리자는 여기 안 보여요)</p>`}</div></div>`;
+      <span class="pm"><b>${esc(m.name || m.email)}</b><small>${esc(m.email)} · ${ago(m.at)} 승인</small></span><button class="btn sm" data-rm="${esc(m.email)}">내보내기</button></div>`).join("")}</div>` : `<p style="color:var(--muted)">승인한 팀원이 아직 없어요. (규칙에 직접 적은 관리자는 여기 안 보여요)</p>`}</div>
+  <div class="sec"><h3>백업 · 옮기기</h3><p style="color:var(--sub);margin:0 0 10px">페이지·히스토리·댓글·팀원 목록·설정을 파일 하나로 내려받아요. 다른 Firebase 프로젝트로 옮길 때는 새 곳에서 <b>가져오기</b>를 누르면 그대로 들어가요. (이미지는 Cloudinary에 있어서 따로 안 옮겨도 돼요 · 즐겨찾기·알림은 안 옮겨져요)</p>
+    <div class="fe-row"><button class="btn primary" id="bkOut">⬇ 백업 내려받기</button><label class="btn" style="cursor:pointer">⬆ 백업 가져오기<input type="file" accept=".json,application/json" id="bkIn" hidden></label><span id="bkMsg" style="color:var(--sub);font-size:13px"></span></div></div></div>`;
+  $("#bkOut").onclick = () => backupWiki($("#bkOut"), $("#bkMsg")); $("#bkIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restoreWiki(f, $("#bkMsg")); };
   $("#sgToggle").onclick = async () => { const next = !signupClosed, b = $("#sgToggle"); b.disabled = true;
     try { await SETTINGS().set({ signupClosed: next, at: Date.now(), by: me().email }, { merge: true }); signupClosed = next; toast(next ? "가입 신청을 막았어요" : "가입 신청을 다시 받아요"); showMembers(); }
     catch (ex) { b.disabled = false; toast("바꾸지 못했어요: " + (/permission/i.test(ex.code || "") ? "Firestore 규칙에 wiki_meta/settings 부분을 넣어 주세요" : (ex.code || ""))); } };
