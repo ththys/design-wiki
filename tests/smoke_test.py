@@ -893,6 +893,11 @@ with sync_playwright() as p:
     # 56) 맨 끝 빈 줄(Enter)은 저장 안 함
     out = pg.evaluate("trimTail('<p>가</p><ul><li>나<br></li></ul><table><tbody><tr><td>x<br></td><td><br></td></tr></tbody></table><p><br></p><p>&nbsp;</p><p><br></p>')")
     check("맨 끝 빈 줄·칸 끝 줄바꿈 안 남김", out == '<p>가</p><ul><li>나</li></ul><table><tbody><tr><td>x</td><td></td></tr></tbody></table>', out)
+
+    # 57) 댓글도 끝 빈 줄 안 남김
+    pg.goto(URL + "#/p/cm1"); pg.wait_for_timeout(300); pg.click("#cIn"); type_ko(pg, "끝줄 시험"); pg.keyboard.press("Enter"); pg.keyboard.press("Enter"); pg.keyboard.press("Control+Enter"); pg.wait_for_timeout(400)
+    last = pg.locator("#cmtList .cmt .ct").last.inner_html()
+    check("댓글 끝 빈 줄 안 남김", "끝줄 시험" in last and not last.rstrip().endswith("<p><br></p>"), last)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

@@ -2234,7 +2234,7 @@ function richBox(el, opt){
       const prev = n && n.nodeType === 3 ? n.data[o - 1] : undefined; document.execCommand("insertText", false, (prev && !/[\s ]/.test(prev) && k !== "page" ? " " : "") + ch); }
   };
   el.before(bar);
-  return { html: () => sanitize(el.innerHTML), empty: () => isEmptyRich(el), clear: () => { el.innerHTML = "<p><br></p>"; }, el };
+  return { html: () => trimTail(sanitize(el.innerHTML)), empty: () => isEmptyRich(el), clear: () => { el.innerHTML = "<p><br></p>"; }, el };
 }
 function richLink(el){
   const s = getSelection(), txt = s.toString(); saveSel(); const keep = savedSel;
