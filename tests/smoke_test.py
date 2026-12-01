@@ -898,6 +898,18 @@ with sync_playwright() as p:
     pg.goto(URL + "#/p/cm1"); pg.wait_for_timeout(300); pg.click("#cIn"); type_ko(pg, "끝줄 시험"); pg.keyboard.press("Enter"); pg.keyboard.press("Enter"); pg.keyboard.press("Control+Enter"); pg.wait_for_timeout(400)
     last = pg.locator("#cmtList .cmt .ct").last.inner_html()
     check("댓글 끝 빈 줄 안 남김", "끝줄 시험" in last and not last.rstrip().endswith("<p><br></p>"), last)
+
+    # 58) 표 전체 너비: 오른쪽 끝 끌기·너비 메뉴·저장·두 번 눌러 되돌리기
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "표 너비"); pg.click("#ed")
+    pg.evaluate("(() => { const e = document.querySelector('#ed'); e.innerHTML = '<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p>끝</p>'; })()")
+    tb = pg.locator("#ed table").bounding_box(); y = tb["y"] + tb["height"] / 2
+    pg.mouse.move(tb["x"] + tb["width"] - 2, y); pg.mouse.down(); pg.mouse.move(tb["x"] + tb["width"] * 0.5, y, steps=6); pg.mouse.up(); pg.wait_for_timeout(100)
+    w1 = pg.locator("#ed table").bounding_box()["width"]; dw = pg.get_attribute("#ed table", "data-w")
+    pg.locator("#ed td").first.click(); pg.wait_for_timeout(100); pg.click('.tblbar [data-t="w"]'); pg.locator(".menu button", has_text="1/4").click(); pg.wait_for_timeout(80)
+    w2 = pg.get_attribute("#ed table", "data-w")
+    pg.click("#edSave"); pg.wait_for_timeout(400)
+    saved = pg.locator('#pDoc table[data-w="25"]').count() == 1 and pg.locator("#pDoc table").bounding_box()["width"] < tb["width"] * 0.3
+    check("표 너비: 끌어서 줄이기·메뉴 1/4·저장", abs(w1 - tb["width"] * 0.5) < tb["width"] * 0.06 and dw and w2 == "25" and saved, f"{w1},{tb['width']},{dw},{w2},{saved}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
