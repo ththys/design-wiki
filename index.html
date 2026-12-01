@@ -1233,11 +1233,18 @@ function inlineCode(){
   document.execCommand("insertHTML", false, `<code data-new="1">\u200b</code>\u200b`); const c = ed.querySelector("code[data-new]"); if (c) { c.removeAttribute("data-new"); caretTo(c.firstChild, 1); }
 }
 function curCell(){ const s = getSelection(); if (!s.rangeCount) return null; const n = s.anchorNode, c = n && (n.nodeType === 1 ? n : n.parentElement).closest("td,th"); return c && ed && ed.contains(c) ? c : null; }
+/* 칸 너비를 정해 둔 표에서 열을 넣고 빼면: 새 열에도 몫을 주고 나머지를 비율대로 줄여 합을 100%로 */
+function fixColWidths(tbl){
+  const first = tbl.rows[0]; if (!first) return; const cs = [...first.cells]; if (!cs.some(c => c.hasAttribute("width"))) return;
+  const n = cs.length, share = 100 / n, given = cs.filter(c => /%$/.test(c.getAttribute("width") || "")), sum = given.reduce((t, c) => t + parseFloat(c.getAttribute("width")), 0), free = cs.length - given.length;
+  const room = 100 - free * share; cs.forEach(c => c.setAttribute("width", ((given.includes(c) && sum ? parseFloat(c.getAttribute("width")) / sum * room : share)).toFixed(1) + "%"));
+  [...tbl.rows].slice(1).forEach(r => [...r.cells].forEach(c => c.removeAttribute("width")));
+}
 function tableOp(cell, op){
   const tbl = cell.closest("table"), row = cell.parentNode, ci = [...row.children].indexOf(cell);
   if (op === "above" || op === "below") { const nr = document.createElement("tr"); [...row.children].forEach(() => { const c = document.createElement("td"); c.innerHTML = "<br>"; nr.appendChild(c); }); op === "above" ? row.before(nr) : row.after(nr); caretIn(nr.children[ci] || nr.firstChild); }
   else { [...tbl.rows].forEach(r => { const ref = r.children[ci]; const c = document.createElement(ref && ref.tagName === "TH" ? "th" : "td"); c.innerHTML = "<br>"; if (!ref) r.appendChild(c); else op === "after" ? ref.after(c) : ref.before(c); });
-    caretIn(row.children[op === "after" ? ci + 1 : ci]); }
+    fixColWidths(tbl); caretIn(row.children[op === "after" ? ci + 1 : ci]); }
   placeTblBar();
 }
 const EMOJI = [["😀","smile 웃음 미소"],["😂","joy 웃김 ㅋㅋ"],["😍","love 하트눈"],["🤔","thinking 생각 고민"],["😢","cry 슬픔"],["😡","angry 화남"],["😱","scream 놀람"],["😎","cool 멋짐"],
@@ -3601,7 +3608,8 @@ function placeTblBar(){
     if (b.dataset.t === "ra") { const nr = document.createElement("tr"); [...row.children].forEach(() => { const c = document.createElement("td"); c.innerHTML = "<br>"; nr.appendChild(c); }); row.after(nr); }
     if (b.dataset.t === "ca") rows.forEach(r => { const ref = r.children[ci]; const c = document.createElement(ref && ref.tagName === "TH" ? "th" : "td"); c.innerHTML = "<br>"; ref ? ref.after(c) : r.appendChild(c); });
     if (b.dataset.t === "rd") { if (rows.length <= 1) return tbl.remove(); row.remove(); }
-    if (b.dataset.t === "cd") { if (row.children.length <= 1) return tbl.remove(); rows.forEach(r => r.children[ci] && r.children[ci].remove()); }
+    if (b.dataset.t === "cd") { if (row.children.length <= 1) return tbl.remove(); rows.forEach(r => r.children[ci] && r.children[ci].remove()); fixColWidths(tbl); }
+    if (b.dataset.t === "ca") fixColWidths(tbl);
     if (b.dataset.t === "hd") { const first = rows[0]; const toTh = first.children[0].tagName !== "TH"; [...first.children].forEach(c => { const n2 = document.createElement(toTh ? "th" : "td"); n2.innerHTML = c.innerHTML; c.replaceWith(n2); }); }
     if (b.dataset.t === "sa" || b.dataset.t === "sd") { if ([...tbl.querySelectorAll("td,th")].some(c => c.rowSpan > 1 || c.colSpan > 1)) { toast("합친 칸이 있는 표는 정렬할 수 없어요"); return; }
       const hr = headRow(tbl), rows = [...tbl.rows].filter(r => r !== hr); if (!hr && !rows.length) return; const dir = b.dataset.t === "sa" ? 1 : -1;

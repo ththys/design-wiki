@@ -919,6 +919,15 @@ with sync_playwright() as p:
     check("표 칸 ↓↑ 이동 (빈 칸·표 밖으로)", [a1, a2, a3, a4] == [3, 5, "P:끝", 5], f"{[a1, a2, a3, a4]}")
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 60) 칸 너비 정한 표에서 열 추가해도 새 열이 보임
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "열 추가"); pg.click("#ed")
+    pg.evaluate("(() => { const e = document.querySelector('#ed'); e.innerHTML = '<table><tbody><tr><td width=\"30%\">a</td><td width=\"70%\">b</td></tr><tr><td>c</td><td></td></tr></tbody></table><p>x</p>'; prepEditor(e); })()")
+    pg.locator("#ed td").first.click(); pg.wait_for_timeout(100); pg.click('.tblbar [data-t="ca"]'); pg.wait_for_timeout(100)
+    ws = pg.evaluate("[...document.querySelectorAll('#ed tr:first-child td')].map(c => Math.round(c.getBoundingClientRect().width))")
+    check("너비 정한 표에 열 추가 → 새 열도 보임", len(ws) == 3 and min(ws) > 60, f"{ws}")
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
