@@ -910,6 +910,15 @@ with sync_playwright() as p:
     pg.click("#edSave"); pg.wait_for_timeout(400)
     saved = pg.locator('#pDoc table[data-w="25"]').count() == 1 and pg.locator("#pDoc table").bounding_box()["width"] < tb["width"] * 0.3
     check("표 너비: 끌어서 줄이기·메뉴 1/4·저장", abs(w1 - tb["width"] * 0.5) < tb["width"] * 0.06 and dw and w2 == "25" and saved, f"{w1},{tb['width']},{dw},{w2},{saved}")
+
+    # 59) 표 칸에서 ↓↑로 위아래 칸 이동 (빈 칸 포함, 맨 아래면 표 다음 줄)
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "칸 이동"); pg.click("#ed")
+    pg.evaluate("(() => { const e = document.querySelector('#ed'); e.innerHTML = '<table><tbody><tr><td>IdleState</td><td>자유상태</td></tr><tr><td>DamageState</td><td></td></tr><tr><td>DeadState</td><td></td></tr></tbody></table><p>끝</p>'; prepEditor(e); caretIn(e.querySelectorAll('td')[1], true); })()")
+    cellOf = lambda: pg.evaluate("(() => { const n = getSelection().anchorNode; const c = (n.nodeType === 1 ? n : n.parentElement).closest('td,p'); return c.tagName === 'P' ? 'P:' + c.textContent : [...document.querySelectorAll('#ed td')].indexOf(c); })()")
+    pg.keyboard.press("ArrowDown"); a1 = cellOf(); pg.keyboard.press("ArrowDown"); a2 = cellOf(); pg.keyboard.press("ArrowDown"); a3 = cellOf(); pg.keyboard.press("ArrowUp"); a4 = cellOf()
+    check("표 칸 ↓↑ 이동 (빈 칸·표 밖으로)", [a1, a2, a3, a4] == [3, 5, "P:끝", 5], f"{[a1, a2, a3, a4]}")
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

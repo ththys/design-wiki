@@ -980,7 +980,26 @@ function wireExtras(root){
   });
 }
 /* 편집기: 글자 상자(날짜·상태)·자리 상자(목차·불러오기) 준비 */
+/* 표 칸에서 ↑↓: 칸의 첫·마지막 줄이면 같은 열의 위·아래 칸으로 (맨 아래면 표 다음 줄로) */
+function tableArrow(e){
+  if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return false; const n = s.anchorNode, cell = n && (n.nodeType === 1 ? n : n.parentElement).closest("td,th");
+  if (!cell || !ed.contains(cell)) return false; const down = e.key === "ArrowDown";
+  const rc = r => { const x = r.getClientRects(); return x.length ? x[0] : null; };
+  const cur = rc(s.getRangeAt(0)) || cell.getBoundingClientRect(), edge = document.createRange(); edge.selectNodeContents(cell); edge.collapse(!down); const er = rc(edge);
+  if (er && cur && (down ? cur.bottom < er.top + 2 : cur.top > er.bottom - 2)) return false; /* 칸 안에 줄이 더 있음 */
+  const tb = cell.closest("table"), rows = [...tb.rows], ri = rows.indexOf(cell.parentNode), x = cell.getBoundingClientRect().left + 4;
+  const tr = rows[ri + (down ? 1 : -1)];
+  let target = tr ? [...tr.cells].find(c => { const r = c.getBoundingClientRect(); return r.left <= x && x < r.right; }) || tr.cells[Math.min(cell.cellIndex, tr.cells.length - 1)] : null;
+  e.preventDefault();
+  if (!target) { let b = down ? tb.nextElementSibling : tb.previousElementSibling;
+    if (!b || !/^(P|H[1-6]|UL|OL|BLOCKQUOTE)$/.test(b.tagName)) { b = document.createElement("p"); b.innerHTML = "<br>"; down ? tb.after(b) : tb.before(b); }
+    caretIn(b.matches("ul,ol") ? (down ? b.firstElementChild : b.lastElementChild) : b, !down); return true; }
+  if (!target.childNodes.length) target.innerHTML = "<br>"; caretIn(target, !down); return true;
+}
+
 function prepEditor(root){
+  if (root === ed) root.querySelectorAll("td,th").forEach(c => { if (!c.childNodes.length) c.innerHTML = "<br>"; });
   root.querySelectorAll("span.status,span.mention,span.ick,time.date,div.toc,div.include").forEach(x => x.contentEditable = "false"); markDue(root);
   root.querySelectorAll("div.flow").forEach(prepFlowBlock); root.querySelectorAll("div.gantt").forEach(prepGanttBlock); root.querySelectorAll("div.tline").forEach(prepTlineBlock); root.querySelectorAll("div.opts").forEach(prepOptsBlock);
   if (root === ed || (root && root.classList && root.classList.contains("rbox"))) wrapStrayMedia(root);
@@ -3446,6 +3465,7 @@ function wireEditor(id, isNew){
     if (listKeys(e)) { syncBar(); return; }
     if (panelKeys(e)) { syncBar(); return; }
     if (xBlockKeys(e)) { syncBar(); return; }
+    if (tableArrow(e)) { syncBar(); placeTblBar(); return; }
     if (e.key === "Enter" && !e.isComposing) snapNow();
     if (!e.isComposing && editKeys(e)) return;
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { /* --- 또는 *** 치고 Enter → 구분선 */
