@@ -928,6 +928,23 @@ with sync_playwright() as p:
     check("너비 정한 표에 열 추가 → 새 열도 보임", len(ws) == 3 and min(ws) > 60, f"{ws}")
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 61) 표 여러 칸 고르기(끌기·Shift+클릭)·비우기·합치기·엑셀 붙여 넣기 / 칸 안 [] 체크 상자
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "여러 칸"); pg.click("#ed")
+    pg.evaluate("(() => { const e = document.querySelector('#ed'); e.innerHTML = '<table><tbody><tr><td>a</td><td>b</td><td>c</td></tr><tr><td>d</td><td>e</td><td>f</td></tr><tr><td>g</td><td>h</td><td>i</td></tr></tbody></table><p>x</p>'; prepEditor(e); })()")
+    td = lambda i: pg.locator("#ed td").nth(i).bounding_box()
+    ta, tb4 = td(0), td(4); pg.mouse.move(ta["x"] + 10, ta["y"] + 10); pg.mouse.down(); pg.mouse.move(tb4["x"] + 20, tb4["y"] + 10, steps=6); pg.mouse.up(); pg.wait_for_timeout(100)
+    n_sel = pg.locator("#ed td.tsel").count(); bar_n = pg.locator(".tblbar .tb-n").inner_text() if pg.locator(".tblbar .tb-n").count() else ""
+    pg.keyboard.press("Delete"); pg.wait_for_timeout(80); txt = pg.evaluate("[...document.querySelectorAll('#ed td')].map(c => c.textContent).join('')")
+    pg.locator("#ed td").nth(6).click(); pg.locator("#ed td").nth(7).click(modifiers=["Shift"]); pg.wait_for_timeout(80); pg.click('.tblbar [data-t="mg"]'); pg.wait_for_timeout(80)
+    merged = pg.evaluate("(() => { const c = document.querySelectorAll('#ed tr')[2].cells; return [c.length, c[0].colSpan, c[0].textContent]; })()")
+    pg.locator("#ed td").nth(2).click(); pg.wait_for_timeout(50)
+    pg.evaluate("(() => { const dt = new DataTransfer(); dt.setData('text/plain', '1\\t2\\n3\\t4'); const c = document.querySelectorAll('#ed td')[2]; caretIn(c, true); c.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); })()".replace("\\\\", "\\"))
+    pg.wait_for_timeout(100); grid = pg.evaluate("[...document.querySelectorAll('#ed tr')].map(r => [...r.cells].map(c => c.textContent))")
+    pg.keyboard.press("Escape"); pg.locator("#ed td").nth(0).click(); pg.keyboard.type("[] "); pg.wait_for_timeout(80); ick = pg.locator("#ed td span.ick").count() == 1
+    check("표 여러 칸: 끌어 고르기·Delete·Shift+클릭 합치기·엑셀 붙여 넣기·칸 안 [] 체크", n_sel == 4 and "4칸" in bar_n and txt == "cfghi" and merged == [2, 2, "gh"] and grid[0][-2:] == ["1", "2"] and grid[1][-2:] == ["3", "4"] and ick, f"{n_sel},{bar_n},{txt},{merged},{grid},{ick}")
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

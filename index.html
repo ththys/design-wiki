@@ -161,6 +161,8 @@ body.rzing{cursor:col-resize;user-select:none} body.rzing *{cursor:col-resize!im
 .doc pre{font-family:var(--mono);font-size:13px;line-height:1.6;background:var(--code);border:1px solid var(--line2);border-radius:4px;padding:12px 14px;margin:0 0 14px;overflow:auto;white-space:pre-wrap}
 .doc pre code{background:none;border:0;padding:0}
 .doc table{border-collapse:collapse;margin:0 0 16px;width:100%;table-layout:fixed} .doc table[data-w]{margin-left:0;margin-right:auto}
+#ed td.tsel,#ed th.tsel{background:rgba(76,154,255,.2);box-shadow:inset 0 0 0 1px rgba(76,154,255,.7)} #ed.tsel-on{caret-color:transparent} #ed.tsel-on td::selection{background:transparent}
+.tblbar .tb-n{font-size:12px;color:var(--brand);padding:0 6px} .tblbar .tb-sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
 .doc table[data-w="25"]{width:25%} .doc table[data-w="33"]{width:33.33%} .doc table[data-w="50"]{width:50%} .doc table[data-w="66"]{width:66.66%} .doc table[data-w="75"]{width:75%}
 .doc th,.doc td{border:1px solid var(--line);padding:7px 10px;vertical-align:top;text-align:left;min-width:60px}
 .editor .doc.col-rs,.editor.col-rs,#ed.col-rs,#ed.col-rs td,#ed.col-rs th,body.col-rs-drag,body.col-rs-drag *{cursor:col-resize!important}
@@ -998,6 +1000,53 @@ function tableArrow(e){
   if (!target.childNodes.length) target.innerHTML = "<br>"; caretIn(target, !down); return true;
 }
 
+/* 표 여러 칸 고르기: 칸에서 끌어 다른 칸으로 / Shift+클릭 → 지우기(Delete)·복사·잘라내기·칸 합치기·엑셀 붙여 넣기 */
+let tsel = null;
+function tselCells(){ if (!tsel || !tsel.tbl.isConnected) return []; const { tbl, r0, c0, r1, c1 } = tsel, out = [];
+  [...tbl.rows].forEach((r, ri) => { if (ri < Math.min(r0, r1) || ri > Math.max(r0, r1)) return; [...r.cells].forEach((c, ci) => { if (ci >= Math.min(c0, c1) && ci <= Math.max(c0, c1)) out.push(c); }); }); return out; }
+function paintTsel(){ document.querySelectorAll("#ed .tsel").forEach(c => c.classList.remove("tsel")); tselCells().forEach(c => c.classList.add("tsel")); if (ed) ed.classList.toggle("tsel-on", !!tsel); }
+function clearTsel(){ if (!tsel) return; tsel = null; paintTsel(); }
+const cellPos = c => [[...c.closest("table").rows].indexOf(c.parentNode), c.cellIndex];
+function tselGrid(){ const cs = tselCells(); if (!cs.length) return null; const rows = {}; cs.forEach(c => { const r = c.parentNode.rowIndex; (rows[r] = rows[r] || []).push(c); }); return Object.values(rows); }
+function tselCopy(e, cut){ const g = tselGrid(); if (!g) return false; e.preventDefault();
+  const tsv = g.map(r => r.map(c => c.innerText.replace(/\n+$/, "").replace(/[\t\n]+/g, " ")).join("\t")).join("\n");
+  const html = `<table><tbody>${g.map(r => `<tr>${r.map(c => `<td>${sanitize(c.innerHTML)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  e.clipboardData.setData("text/plain", tsv); e.clipboardData.setData("text/html", html);
+  if (cut) { snapNow(); g.flat().forEach(c => c.innerHTML = "<br>"); } toast(`${g.flat().length}칸 ${cut ? "잘라냈어요" : "복사했어요"}`); return true; }
+function tselMerge(){ const cs = tselCells(); if (cs.length < 2) return; if (cs.some(c => c.rowSpan > 1 || c.colSpan > 1)) { toast("이미 합친 칸이 들어 있어서 합칠 수 없어요"); return; }
+  const g = tselGrid(), rows = g.length, cols = g[0].length; if (g.some(r => r.length !== cols)) { toast("네모 모양으로 골라야 합칠 수 있어요"); return; }
+  snapNow(); const first = g[0][0], parts = g.flat().slice(1).map(c => c.innerHTML).filter(h => h.replace(/<br>|\s|&nbsp;/g, ""));
+  if (parts.length) first.innerHTML = [first.innerHTML.replace(/<br>$/, ""), ...parts].join("<br>"); if (rows > 1) first.rowSpan = rows; if (cols > 1) first.colSpan = cols;
+  g.flat().slice(1).forEach(c => c.remove()); [...first.closest("table").rows[0].cells].forEach(c => c.removeAttribute("width")); clearTsel(); caretIn(first, true); toast("칸을 합쳤어요"); }
+function pasteGridInto(cell, g){ /* 칸 하나에서 시작해 표 모양 그대로 채우기 (모자라면 줄·칸 늘림) */
+  snapNow(); const tbl = cell.closest("table"), [r0, c0] = cellPos(cell);
+  g.forEach((row, i) => { let tr = tbl.rows[r0 + i]; if (!tr) { tr = document.createElement("tr"); const n = tbl.rows[tbl.rows.length - 1].cells.length; for (let k = 0; k < n; k++) tr.insertAdjacentHTML("beforeend", "<td><br></td>"); tbl.querySelector("tbody").appendChild(tr); }
+    row.forEach((v, j) => { let c = tr.cells[c0 + j]; if (!c) { [...tbl.rows].forEach(r => { while (r.cells.length <= c0 + j) r.insertAdjacentHTML("beforeend", r.parentNode.tagName === "THEAD" || r.cells[0] && r.cells[0].tagName === "TH" && r === tbl.rows[0] ? "<th><br></th>" : "<td><br></td>"); }); c = tr.cells[c0 + j]; fixColWidths(tbl); }
+      c.textContent = v; if (!v) c.innerHTML = "<br>"; }); });
+  tsel = { tbl, r0, c0, r1: r0 + g.length - 1, c1: c0 + Math.max(...g.map(r => r.length)) - 1 }; paintTsel(); toast(`표 ${g.length}줄을 칸에 채웠어요`);
+}
+function wireCellSelect(){
+  let anchor = null;
+  ed.addEventListener("pointerdown", e => { const c = e.target.closest("td,th"); if (e.button) return;
+    if (!c || !ed.contains(c) || c.closest(".opts,.flow,.gantt,.tline")) { clearTsel(); anchor = null; return; }
+    if (e.shiftKey) { const s = getSelection(), a = s.rangeCount && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).closest("td,th");
+      const from = tsel && tsel.tbl === c.closest("table") ? [tsel.r0, tsel.c0] : a && a.closest("table") === c.closest("table") ? cellPos(a) : null;
+      if (from) { e.preventDefault(); const [r1, c1] = cellPos(c); tsel = { tbl: c.closest("table"), r0: from[0], c0: from[1], r1, c1 }; paintTsel(); getSelection().removeAllRanges(); return; } }
+    clearTsel(); anchor = c;
+    const mv = ev => { const t = document.elementFromPoint(ev.clientX, ev.clientY), c2 = t && t.closest("td,th"); if (!c2 || c2.closest("table") !== anchor.closest("table")) return;
+      if (c2 === anchor && !tsel) return; const [r0, c0] = cellPos(anchor), [r1, c1] = cellPos(c2); tsel = { tbl: anchor.closest("table"), r0, c0, r1, c1 }; paintTsel(); getSelection().removeAllRanges(); };
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); if (tsel) placeTblBar(); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up); });
+  ed.addEventListener("keydown", e => { if (!tsel) return;
+    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); e.stopImmediatePropagation(); snapNow(); tselCells().forEach(c => c.innerHTML = "<br>"); return; }
+    if (e.key === "Escape") { e.preventDefault(); clearTsel(); return; }
+    if (e.shiftKey && /^Arrow/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+      tsel.r1 = Math.max(0, Math.min(tsel.tbl.rows.length - 1, tsel.r1 + d[0])); tsel.c1 = Math.max(0, tsel.c1 + d[1]); paintTsel(); return; }
+    if (!e.ctrlKey && !e.metaKey && (e.key.length === 1 || /^Arrow|Enter|Tab/.test(e.key))) clearTsel(); }, true);
+  ed.addEventListener("copy", e => { if (tsel) tselCopy(e, false); }); ed.addEventListener("cut", e => { if (tsel) tselCopy(e, true); });
+  document.addEventListener("selectionchange", () => { if (!tsel) return; const s = getSelection(); if (s.rangeCount && !s.isCollapsed && !tsel.tbl.contains(s.anchorNode)) clearTsel(); });
+}
+
 function prepEditor(root){
   if (root === ed) root.querySelectorAll("td,th").forEach(c => { if (!c.childNodes.length) c.innerHTML = "<br>"; });
   root.querySelectorAll("span.status,span.mention,span.ick,time.date,div.toc,div.include").forEach(x => x.contentEditable = "false"); markDue(root);
@@ -1085,7 +1134,7 @@ function blockAuto(){ /* 줄 맨 앞: ## , * , 1. , > , ``` , --- , [] , <> + �
   let b = n.parentElement.closest("p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,figure,div");
   if (!b) return false;
   if (b.tagName === "DIV") { b = wrapP(n); caretTo(n, o); }
-  if (b.tagName === "LI" && !b.parentNode.matches("ul.check,ul.decision") && !n.parentElement.closest("code,a")) { /* 목록 줄에서 [] + 띄어쓰기 → 그 줄을 할 일로 */
+  if (((b.tagName === "LI" && !b.parentNode.matches("ul.check,ul.decision")) || /^T[DH]$/.test(b.tagName) || (b.tagName === "P" && b.closest("td,th"))) && !n.parentElement.closest("code,a")) { /* 목록 줄·표 칸에서 [] + 띄어쓰기 → 그 자리에 체크 상자 */
     const tail = n.data.slice(Math.max(0, o - 4), o).replace(/\u00a0/g, " "), rr = document.createRange(); rr.setStart(b, 0); rr.setEnd(n, o);
     const atStart = /^\[\] $/.test(rr.toString().replace(/\u00a0/g, " ").replace(/\u200b/g, ""));
     if (atStart || /(^|\s)\[\] $/.test(tail.length === 4 ? tail : " " + tail)) {
@@ -3493,7 +3542,7 @@ function wireEditor(id, isNew){
   });
   ed.addEventListener("input", e => richInput(e, true));
 ;
-  wireColResize();
+  wireColResize(); wireCellSelect();
   ed.addEventListener("pointerdown", e => { const h = e.target.closest("[data-bdrag]"); if (h && ed.contains(h)) startBlockDrag(e, h.closest("div.opts,div.flow,div.gantt,div.tline")); }, true);
   ed.addEventListener("dblclick", e => { const xb = e.target.closest("div.opts,div.flow,div.gantt,div.tline"); if (xb && ed.contains(xb) && !e.target.closest("button")) { selXBlock(null); openXEditor(xb); } });
   ed.addEventListener("click", e => {
@@ -3516,7 +3565,12 @@ function wireEditor(id, isNew){
   ed.addEventListener("paste", e => {
     const files = [...(e.clipboardData.files || [])].filter(f => /^(image|video)\//.test(f.type));
     if (files.length) { e.preventDefault(); saveSel(); uploadFiles(files); return; }
-    const h = e.clipboardData.getData("text/html");
+    const h = e.clipboardData.getData("text/html"), cellAt = e.target.closest && e.target.closest("td,th"), selCell = (() => { const s = getSelection(); return s.rangeCount ? (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).closest("td,th") : null; })();
+    const inCell = tsel ? tselCells()[0] : (selCell && ed.contains(selCell) ? selCell : cellAt);
+    if (inCell) { const tp = e.clipboardData.getData("text/plain"); let g = null;
+      if (h && /<table/i.test(h)) { const t = document.createElement("template"); t.innerHTML = h; const tb = t.content.querySelector("table"); if (tb) g = [...tb.rows].map(r => [...r.cells].map(c => c.innerText != null ? c.textContent.trim() : ""));
+      } else if (tp && /\t/.test(tp)) g = tp.replace(/\r?\n$/, "").split(/\r?\n/).map(l => l.split("\t"));
+      if (g && (g.length > 1 || g[0].length > 1)) { e.preventDefault(); pasteGridInto(inCell, g); return; } }
     if (h) { e.preventDefault(); snapNow(); document.execCommand("insertHTML", false, sanitize(h)); fixLinks(ed); wrapStrayMedia(ed); prepEditor(ed); return; }
     const t = e.clipboardData.getData("text/plain");
     if (!e.target.closest("td,th,pre,code")) { const g = dataGrid(t); if (g && g.length >= 2) { e.preventDefault(); snapNow(); document.execCommand("insertHTML", false, sanitize(gridTable(g))); prepEditor(ed); toast(`표로 넣었어요 (${g.length - 1}줄) — 글자 그대로 원하면 Ctrl+Z 뒤 Ctrl+Shift+V`); return; } }
@@ -3596,12 +3650,15 @@ document.addEventListener("scroll", () => { if (selFigEl) selectFig(selFigEl); }
 /* 표 도구 */
 function placeTblBar(){
   document.querySelectorAll(".tblbar").forEach(x => x.remove());
-  if (!ed) return; const s = getSelection(); if (!s.rangeCount) return; const n = s.anchorNode; const cell = n && (n.nodeType === 1 ? n : n.parentElement).closest("td,th"); if (!cell || !ed.contains(cell)) return;
+  if (!ed) return; const s = getSelection(); let cell = tsel ? tselCells()[0] : null;
+  if (!cell) { if (!s.rangeCount) return; const n = s.anchorNode; cell = n && (n.nodeType === 1 ? n : n.parentElement).closest("td,th"); } if (!cell || !ed.contains(cell)) return;
   const tbl = cell.closest("table"), bar = document.createElement("div"); bar.className = "tblbar";
-  bar.innerHTML = `<button data-t="w" title="표 너비 (표 오른쪽 끝을 끌어도 돼요)">↔ 너비</button><button data-t="ra">행 추가</button><button data-t="ca">열 추가</button><button data-t="rd">행 삭제</button><button data-t="cd">열 삭제</button><button data-t="hd">머리 행 켜기/끄기</button><button data-t="sa" title="이 열 기준으로 정렬해서 저장 (머리 행은 그대로)">정렬 ↑</button><button data-t="sd" title="이 열 기준 거꾸로 정렬해서 저장">정렬 ↓</button><button data-t="x" class="danger">표 삭제</button>`;
+  bar.innerHTML = `${tsel && tsel.tbl === tbl ? `<b class="tb-n">${tselCells().length}칸</b><button data-t="mg" title="고른 칸을 하나로">칸 합치기</button><button data-t="clr" title="고른 칸 비우기 (Delete)">비우기</button><span class="tb-sep"></span>` : ""}<button data-t="w" title="표 너비 (표 오른쪽 끝을 끌어도 돼요)">↔ 너비</button><button data-t="ra">행 추가</button><button data-t="ca">열 추가</button><button data-t="rd">행 삭제</button><button data-t="cd">열 삭제</button><button data-t="hd">머리 행 켜기/끄기</button><button data-t="sa" title="이 열 기준으로 정렬해서 저장 (머리 행은 그대로)">정렬 ↑</button><button data-t="sd" title="이 열 기준 거꾸로 정렬해서 저장">정렬 ↓</button><button data-t="x" class="danger">표 삭제</button>`;
   document.body.appendChild(bar); const r = tbl.getBoundingClientRect(); bar.style.position = "fixed"; bar.style.left = r.left + "px"; bar.style.top = Math.max(108, r.top - 36) + "px";
   bar.addEventListener("mousedown", e => e.preventDefault());
   bar.onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.t === "mg") { tselMerge(); placeTblBar(); return; }
+    if (b.dataset.t === "clr") { snapNow(); tselCells().forEach(c => c.innerHTML = "<br>"); return; }
     if (b.dataset.t === "w") { e.stopPropagation(); const setW = w => { snapNow(); if (w >= 100) { tbl.removeAttribute("data-w"); tbl.style.width = ""; } else { tbl.setAttribute("data-w", w); tbl.style.width = w + "%"; } placeTblBar(); };
       showMenu([{ head: "표 너비 (왼쪽에 붙음)" }, ...[[100, "꽉 채우기"], [75, "3/4"], [66, "2/3"], [50, "절반"], [33, "1/3"], [25, "1/4"]].map(([w, l]) => ({ label: l + (w < 100 ? ` (${w}%)` : ""), run: () => setW(w) }))], b); return; }
     snapNow(); const row = cell.parentNode, ci = [...row.children].indexOf(cell), rows = [...tbl.rows];
