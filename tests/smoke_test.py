@@ -953,6 +953,25 @@ with sync_playwright() as p:
     pg.click("#edSave"); pg.wait_for_timeout(500)
     after = pg.locator("#pDoc .fc-node").count() == 1 and pg.locator("#pDoc .tl-st").count() == 1
     check("맨 끝 플로우·타임라인·간트·옵션 패널이 저장 후에도 남음", all(k in keep for k in ['class="gantt"', 'class="tline"', 'class="opts"', 'class="toc"', 'class="flow"']) and "<p><br></p>" not in keep and after, f"{keep},{after}")
+
+    # 63) 플로우 윗줄은 만든 순서 고정(접어도 안 움직임)·새 상자는 맨 오른쪽
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "윗줄 고정"); pg.click("#ed")
+    fd = {"dir": "v", "nodes": [{"id": "t", "t": "타겟"}, {"id": "k", "t": "공격"}, {"id": "m", "t": "이동"}, {"id": "k1", "t": "히트"}, {"id": "k2", "t": "알림"}, {"id": "k3", "t": "피격"}, {"id": "m1", "t": "내가"}],
+          "edges": [{"a": "k", "b": "k1"}, {"a": "k", "b": "k2"}, {"a": "k", "b": "k3"}, {"a": "m", "b": "m1"}]}
+    pg.evaluate("d => { const x = document.createElement('div'); x.className = 'flow'; x.setAttribute('data-flow', JSON.stringify(d)); const e = document.querySelector('#ed'); e.innerHTML = ''; e.appendChild(x); }", fd)
+    pg.click("#edSave"); pg.wait_for_timeout(500)
+    order = lambda: pg.evaluate("[...document.querySelectorAll('#pDoc .fc-node')].filter(n => ['t','k','m'].includes(n.dataset.id)).sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map(n => n.dataset.id)")
+    o1 = order(); pg.locator('#pDoc .fc-node[data-id="k"]').hover(); pg.click('#pDoc [data-fold="k"]'); pg.wait_for_timeout(150); o2 = order()
+    check("플로우 윗줄 만든 순서 고정·접어도 순서 그대로", o1 == ["t", "k", "m"] and o2 == ["t", "k", "m"], f"{o1},{o2}")
+
+    # 64) 표 행↔열 바꾸기
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "행열"); pg.click("#ed")
+    pg.evaluate("(() => { const e = document.querySelector('#ed'); e.innerHTML = '<table><tbody><tr><th>State</th><th>이동</th><th>공격</th></tr><tr><td>Free</td><td>o</td><td>o</td></tr><tr><td>Dead</td><td>x</td><td>x</td></tr></tbody></table><p>x</p>'; prepEditor(e); })()")
+    pg.locator("#ed td").first.click(); pg.wait_for_timeout(80); pg.click('.tblbar [data-t="tp"]'); pg.wait_for_timeout(80)
+    g = pg.evaluate("[...document.querySelectorAll('#ed tr')].map(r => [...r.cells].map(c => c.tagName + ':' + c.textContent))")
+    check("표 행↔열 바꾸기 (첫 열이 머리 행)", g == [["TH:State", "TH:Free", "TH:Dead"], ["TD:이동", "TD:o", "TD:x"], ["TD:공격", "TD:o", "TD:x"]], f"{g}")
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
