@@ -945,6 +945,14 @@ with sync_playwright() as p:
     check("표 여러 칸: 끌어 고르기·Delete·Shift+클릭 합치기·엑셀 붙여 넣기·칸 안 [] 체크", n_sel == 4 and "4칸" in bar_n and txt == "cfghi" and merged == [2, 2, "gh"] and grid[0][-2:] == ["1", "2"] and grid[1][-2:] == ["3", "4"] and ick, f"{n_sel},{bar_n},{txt},{merged},{grid},{ick}")
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 62) 차트·타임라인·간트·옵션 패널이 페이지 맨 끝에 있어도 저장하면 남아 있음
+    keep = pg.evaluate("trimTail('<p>a</p><div class=\"gantt\" data-gantt=\"{}\"></div><div class=\"tline\" data-tline=\"{}\"></div><div class=\"opts\" data-opts=\"{}\"></div><div class=\"toc\"></div><div class=\"flow\" data-flow=\"{}\"></div><p><br></p>')")
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "끝 차트 저장"); pg.click("#ed")
+    pg.evaluate("(() => { const e = document.querySelector('#ed'); e.innerHTML = '<p>위</p>'; const d = { dir: 'v', nodes: [{ id: 'a', t: '시작' }], edges: [] }; const x = document.createElement('div'); x.className = 'flow'; x.setAttribute('data-flow', JSON.stringify(d)); e.appendChild(x); const y = document.createElement('div'); y.className = 'tline'; y.setAttribute('data-tline', JSON.stringify({ items: [{ t: 'A', n: 'a', s: 0, e: 1 }] })); e.appendChild(y); prepEditor(e); })()")
+    pg.click("#edSave"); pg.wait_for_timeout(500)
+    after = pg.locator("#pDoc .fc-node").count() == 1 and pg.locator("#pDoc .tl-st").count() == 1
+    check("맨 끝 플로우·타임라인·간트·옵션 패널이 저장 후에도 남음", all(k in keep for k in ['class="gantt"', 'class="tline"', 'class="opts"', 'class="toc"', 'class="flow"']) and "<p><br></p>" not in keep and after, f"{keep},{after}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

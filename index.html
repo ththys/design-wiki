@@ -3343,7 +3343,7 @@ async function showHistory(id){
 }
 /* 맨 끝에 Enter로 생긴 빈 줄들은 저장하지 않음 (칸·목록 끝의 빈 줄바꿈도) */
 function trimTail(html){
-  const t = document.createElement("template"); t.innerHTML = html; const empty = n => n.nodeType === 3 ? !n.data.replace(/[\s\u00a0\u200b]/g, "") : n.nodeType === 1 && /^(P|DIV|BR)$/.test(n.tagName) && !n.textContent.replace(/[\s\u00a0\u200b]/g, "") && !n.querySelector("img,video,iframe,hr,table,time,span.status,span.mention,span.ick,div.flow,div.gantt,div.tline,div.opts,div.toc,div.include");
+  const t = document.createElement("template"); t.innerHTML = html; const empty = n => n.nodeType === 3 ? !n.data.replace(/[\s\u00a0\u200b]/g, "") : n.nodeType === 1 && (/^(P|BR)$/.test(n.tagName) || (n.tagName === "DIV" && !n.attributes.length)) && !n.textContent.replace(/[\s\u00a0\u200b]/g, "") && !n.querySelector("img,video,iframe,hr,table,time,span.status,span.mention,span.ick,div.flow,div.gantt,div.tline,div.opts,div.toc,div.include");
   const strip = box => { let x; while ((x = box.lastChild) && empty(x)) x.remove(); };
   strip(t.content); t.content.querySelectorAll("td,th,li,blockquote,div.col,div.xbody,div.panel").forEach(b => { let x; while ((x = b.lastChild) && b.childNodes.length > 1 && (x.nodeName === "BR" || (x.nodeType === 3 && !x.data.trim()))) x.remove(); strip(b); if (!b.childNodes.length && /^T[DH]$/.test(b.nodeName)) b.innerHTML = ""; });
   return t.innerHTML; }
