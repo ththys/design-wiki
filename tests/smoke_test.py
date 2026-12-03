@@ -986,6 +986,10 @@ with sync_playwright() as p:
     # 66) 목록 한 칸·문단 하나를 복사해 붙여 넣으면 글머리 없이 글만
     r = pg.evaluate("[oneLine('<ul><li><ul><li>피격된 대상을 <b>밀어낼</b> 거리</li></ul></li></ul>'), oneLine('<p>한 줄</p>'), oneLine('<ul><li>a</li><li>b</li></ul>'), oneLine('<p>a</p><p>b</p>')]")
     check("한 줄 붙여 넣기는 글머리·문단 빼고 글만 (여러 줄은 그대로)", r == ["피격된 대상을 <b>밀어낼</b> 거리", "한 줄", "<ul><li>a</li><li>b</li></ul>", "<p>a</p><p>b</p>"], f"{r}")
+
+    # 67) 글머리 두 개 겹침 정리
+    r = pg.evaluate("[sanitize('<ul><li>Guard_ForceX<ul><li>밀어낼 거리</li></ul></li><li><ul><li>가드한 대상을 밀어낼 거리</li></ul></li></ul>'), sanitize('<ul><li><ul><li>a</li><li>b</li></ul></li><li>c</li></ul>')]")
+    check("글머리 겹침: 자기 글 없는 칸은 앞 칸 밑으로/위로", r == ["<ul><li>Guard_ForceX<ul><li>밀어낼 거리</li></ul><ul><li>가드한 대상을 밀어낼 거리</li></ul></li></ul>", "<ul><li>a</li><li>b</li><li>c</li></ul>"], f"{r}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

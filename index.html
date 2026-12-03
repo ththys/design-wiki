@@ -438,7 +438,7 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fe-canvas .fc-scroll{cursor:default} .fe-canvas.space-pan .fc-scroll{cursor:grab}
 .fc-marq{position:absolute;z-index:15;border:1px dashed var(--brand);background:rgba(76,154,255,.12);pointer-events:none}
 .fc-node.marq{border-color:var(--brand);box-shadow:0 0 0 2px rgba(76,154,255,.35)}
-.fc-e.side .ln{stroke-dasharray:5 4}
+.fc-e.side .ln{stroke-dasharray:5 4;opacity:.7}
 .fc-node.fc-dragging{opacity:.75;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:none}
 .fc-node.rb{box-shadow:-4px 0 0 var(--brand)} .fc-node.ra{box-shadow:4px 0 0 var(--brand)}
 .fc-stage[data-dir="h"] .fc-node.rb{box-shadow:0 -4px 0 var(--brand)} .fc-stage[data-dir="h"] .fc-node.ra{box-shadow:0 4px 0 var(--brand)}
@@ -940,8 +940,19 @@ function sanitize(html){
       out.appendChild(e);
     });
   };
-  const out = doc.createElement("div"); walk(root, out);
+  const out = doc.createElement("div"); walk(root, out); fixLists(out);
   return out.innerHTML;
+}
+/* 글머리 두 개 겹침 막기: 자기 글 없이 바로 안쪽 목록만 든 칸(li > ul > li)은 앞 칸 밑으로 넣고, 앞 칸이 없으면 안쪽 목록을 한 단계 위로 */
+function fixLists(root){
+  const own = li => [...li.childNodes].some(n => n.nodeType === 3 ? n.data.replace(/[\s\u00a0\u200b]/g, "") : !/^(UL|OL|BR)$/.test(n.tagName) && (n.textContent.trim() || n.querySelector && n.querySelector("img,video,span,time,input")));
+  let guard = 0, again = true;
+  while (again && guard++ < 50) { again = false;
+    for (const li of [...root.querySelectorAll("li")]) { const sub = [...li.children].filter(c => /^(UL|OL)$/.test(c.tagName)); if (!sub.length || own(li)) continue;
+      const prev = li.previousElementSibling;
+      if (prev && prev.tagName === "LI") { sub.forEach(x => prev.appendChild(x)); li.remove(); }
+      else { sub.forEach(x => [...x.children].forEach(c => li.before(c))); li.remove(); }
+      again = true; break; } }
 }
 const plainOf = html => { const d = document.createElement("div"); d.innerHTML = html;
   d.querySelectorAll("div.tline").forEach(x => x.textContent = " " + tlineText(parseTlineAttr(x.getAttribute("data-tline"))) + " ");
@@ -1472,8 +1483,11 @@ function layoutFlow(data, size, dir){
   layers.forEach((l, L) => { const thick = Math.max(H ? 180 : 60, ...l.map(id => H ? size[id].w : size[id].h)); laneStart[L] = [acc, thick]; acc += thick + GAP_L; });
   /* 같은 단계 안 위치: 부모 가운데 ↔ 자식 가운데를 번갈아 맞추고, 순서·간격은 지키면서 가장 가깝게 (겹치면 밀어냄) */
   const along = id => H ? size[id].h : size[id].w, P = {}, ctr = id => P[id] + along(id) / 2;
-  layers.forEach(l => { let a = 0; l.forEach(id => { P[id] = a; a += along(id) + GAP_N; }); });
-  const place = (l, want) => { if (!l.length) return; const off = []; let o = 0; l.forEach((id, k) => { off[k] = o; o += along(id) + GAP_N; });
+  /* 서로 다른 맨 위 상자에서 내려온 가지끼리는 간격을 넓게 (나무끼리 안 섞여 보이게) */
+  const rootOf = {}; ids.forEach(id => { let x = id, g = 0; while (prim[x] != null && g++ < 200) x = prim[x]; rootOf[id] = x; });
+  const gapAt = (l, k) => k && rootOf[l[k]] !== rootOf[l[k - 1]] ? GAP_N * 3.5 : GAP_N;
+  layers.forEach(l => { let a = 0; l.forEach((id, k) => { a += k ? gapAt(l, k) - GAP_N : 0; P[id] = a; a += along(id) + GAP_N; }); });
+  const place = (l, want) => { if (!l.length) return; const off = []; let o = 0; l.forEach((id, k) => { if (k) o += gapAt(l, k) - GAP_N; off[k] = o; o += along(id) + GAP_N; });
     const bl = []; l.forEach((id, k) => { bl.push({ s: want(id) - off[k], c: 1 }); while (bl.length > 1 && bl[bl.length - 2].s / bl[bl.length - 2].c > bl[bl.length - 1].s / bl[bl.length - 1].c) { const b = bl.pop(); bl[bl.length - 1].s += b.s; bl[bl.length - 1].c += b.c; } });
     let k = 0; bl.forEach(b => { const y = b.s / b.c; for (let t = 0; t < b.c; t++, k++) P[l[k]] = y + off[k]; }); };
   const wantFrom = nb => id => { const ns = nb[id].filter(x => layer[x] !== layer[id] && P[x] != null); return ns.length ? ns.reduce((t, x) => t + ctr(x), 0) / ns.length - along(id) / 2 : P[id]; };
@@ -1513,7 +1527,7 @@ function layoutFlow(data, size, dir){
         const dy = ty < sy ? -1 : 1;
         d = `M${sx},${sy} H${lx - r} Q${lx},${sy} ${lx},${sy + dy * r} V${ty - dy * r} Q${lx},${ty} ${lx - r},${ty} H${tx}`; mx = lx; my = (sy + ty) / 2; W = Math.max(W, lx + 14); }
     }
-    edges.push({ e, d, mx, my, back: isBack && !(layer[e.a] === layer[e.b] && !back.has(e)), side: layer[e.a] === layer[e.b] && !back.has(e) && e.a !== e.b });
+    edges.push({ e, d, mx, my, back: isBack && !(layer[e.a] === layer[e.b] && !back.has(e)), side: (layer[e.a] === layer[e.b] && !back.has(e) && e.a !== e.b) || (!back.has(e) && e.a !== e.b && prim[e.b] !== e.a) });
   });
   return { box, edges, layer, layers, prim, W: W + 24, H: Ht + 24, back, fwdIn, fwdOut, lanes: data.lanes.map((t, L) => ({ t, at: laneStart[L] ? laneStart[L][0] : 0, th: laneStart[L] ? laneStart[L][1] : 0 })) };
 }
