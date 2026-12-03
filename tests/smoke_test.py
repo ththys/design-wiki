@@ -972,6 +972,16 @@ with sync_playwright() as p:
     check("표 행↔열 바꾸기 (첫 열이 머리 행)", g == [["TH:State", "TH:Free", "TH:Dead"], ["TD:이동", "TD:o", "TD:x"], ["TD:공격", "TD:o", "TD:x"]], f"{g}")
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
+    # 65) 글자 크기: 본문 줄·표 전체
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "글자 크기"); pg.click("#ed")
+    pg.evaluate("(() => { const e = document.querySelector('#ed'); e.innerHTML = '<p>본문</p><table><tbody><tr><td>칸</td></tr></tbody></table><p>끝</p>'; prepEditor(e); caretIn(e.querySelector('p'), true); saveSel(); })()")
+    pg.select_option("#fsSel", "fs-2"); pg.wait_for_timeout(50)
+    pg.evaluate("(() => { caretIn(document.querySelector('#ed td'), true); saveSel(); })()"); pg.select_option("#fsSel", "fs-1"); pg.wait_for_timeout(50)
+    html = pg.evaluate("sanitize(document.querySelector('#ed').innerHTML)")
+    pg.click("#edSave"); pg.wait_for_timeout(400)
+    sz = pg.evaluate("[getComputedStyle(document.querySelector('#pDoc p')).fontSize, getComputedStyle(document.querySelector('#pDoc td')).fontSize]")
+    check("글자 크기: 본문 줄 작게·표 전체 아주 작게·저장", '<p class="fs-2">본문</p>' in html and '<table class="fs-1">' in html and sz == ["13.5px", "12px"], f"{html},{sz}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

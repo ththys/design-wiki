@@ -198,6 +198,9 @@ body.col-rs-drag{user-select:none}
 .doc h6{font-size:13px;font-weight:600;margin:14px 0 6px;color:var(--muted)}
 .doc [id^="h-"]{scroll-margin-top:72px}
 .doc .al-c{text-align:center} .doc .al-r{text-align:right}
+.doc .fs-1{font-size:12px} .doc .fs-2{font-size:13.5px} .doc .fs-4{font-size:17px} .doc .fs-5{font-size:20px}
+.doc table.fs-1 th,.doc table.fs-1 td{padding:4px 7px} .doc table.fs-2 th,.doc table.fs-2 td{padding:5px 8px}
+#fsSel{height:30px;font-size:13px;margin-left:4px}
 .doc .lh-1{line-height:1.35} .doc .lh-3{line-height:2.1} .doc .lh-4{line-height:2.6}
 #lhSel{height:30px;font-size:13px;margin-left:4px}
 .doc .in-1{margin-left:28px} .doc .in-2{margin-left:56px} .doc .in-3{margin-left:84px} .doc .in-4{margin-left:112px} .doc .in-5{margin-left:140px} .doc .in-6{margin-left:168px}
@@ -916,6 +919,7 @@ function sanitize(html){
         const f = doc.createElement("figure"); f.appendChild(m); out.appendChild(f); return;
       }
       const e = doc.createElement(t);
+      if (t === "TABLE" && n.classList) { const fc = [...n.classList].find(c => /^fs-[1245]$/.test(c)); if (fc) e.className = fc; }
       if (t === "TABLE") { const w = parseInt(n.getAttribute("data-w")); if (w >= 15 && w < 100) { e.setAttribute("data-w", w); e.setAttribute("style", `width:${w}%`); } }
       if (t === "MARK" && n.classList) { const hc = [...n.classList].find(c => /^hl-[gpbov]$/.test(c)); if (hc) e.className = hc; }
       if (t === "A") {
@@ -928,7 +932,7 @@ function sanitize(html){
       if (t === "UL" && n.classList && n.classList.contains("check")) e.className = "check";
       if (t === "OL") { const v = parseInt(n.getAttribute("start")); if (v > 1 && v < 1000) e.setAttribute("start", v); }
       if (t === "UL" && n.classList && n.classList.contains("decision")) e.className = "decision";
-      if (/^(P|H[1-6]|LI)$/.test(t) && n.classList) { const cs = [...n.classList].filter(c => /^(al-[cr]|in-[1-6]|lh-[134])$/.test(c) || (t === "LI" && c === "done")); if (cs.length) e.className = cs.join(" "); }
+      if (/^(P|H[1-6]|LI)$/.test(t) && n.classList) { const cs = [...n.classList].filter(c => /^(al-[cr]|in-[1-6]|lh-[134]|fs-[1245])$/.test(c) || (t === "LI" && c === "done")); if (cs.length) e.className = cs.join(" "); }
       if ((t === "TD" || t === "TH")) { ["colspan", "rowspan"].forEach(a => { const v = parseInt(n.getAttribute(a)); if (v > 1 && v < 50) e.setAttribute(a, v); });
         const w = n.getAttribute("width") || ""; if (/^\d{1,2}(\.\d)?%$/.test(w)) e.setAttribute("width", w); }
       walk(n, e);
@@ -2670,6 +2674,11 @@ function blocksInSel(){
   ed.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li").forEach(b => { if (r.intersectsNode(b) && !b.querySelector("p,li")) out.push(b); });
   if (!out.length && one && ed.contains(one)) out.push(one); return out;
 }
+/* 글자 크기: 고른 줄(P·제목·목록) 또는 커서가 있는 표 전체에 fs-1 아주 작게 / fs-2 작게 / (보통) / fs-4 크게 / fs-5 아주 크게 */
+const FS = ["fs-1", "fs-2", "fs-4", "fs-5"];
+function fsTargets(){ const s = getSelection(); if (tsel) return [tsel.tbl]; if (!s.rangeCount) return []; const n = s.anchorNode, tb = n && (n.nodeType === 1 ? n : n.parentElement).closest("table");
+  if (tb && ed.contains(tb)) return [tb]; return blocksInSel(); }
+function setFontSize(cls){ const ts = fsTargets(); if (!ts.length) return; snapNow(); ts.forEach(b => { b.classList.remove(...FS); if (cls) b.classList.add(cls); if (!b.className) b.removeAttribute("class"); }); }
 function setLineHeight(cls){ const bs = blocksInSel(); if (!bs.length) return; snapNow();
   bs.forEach(b => { b.classList.remove("lh-1", "lh-3", "lh-4"); if (cls) b.classList.add(cls); if (!b.className) b.removeAttribute("class"); }); }
 
@@ -2973,7 +2982,7 @@ function dataGrid(t){ /* 글 → [머리, ...줄] 또는 null */
     if (n >= 2 && g.length >= 2 && g.every(r => r.length === n) && (/^(---|Name|RowName)$/i.test(g[0][0].trim()) || g.length >= 3)) { if (g[0][0].trim() === "---") g[0][0] = "Name"; return g.map(r => r.map(x => ueNum(x.trim()))); } }
   return null;
 }
-function gridTable(g){ const [hd, ...rs] = g; return `<table><thead><tr>${hd.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rs.map(r => `<tr>${r.map(c => `<td>${esc(c) || "<br>"}</td>`).join("")}</tr>`).join("")}</tbody></table><p><br></p>`; }
+function gridTable(g){ const [hd, ...rs] = g; return `<table${hd.length >= 8 ? ' class="fs-2"' : ""}><thead><tr>${hd.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rs.map(r => `<tr>${r.map(c => `<td>${esc(c) || "<br>"}</td>`).join("")}</tr>`).join("")}</tbody></table><p><br></p>`; }
 
 /* ───────── 백업 내려받기 / 가져오기 (다른 Firebase 프로젝트로 옮기기) ───────── */
 const BK_COLS = ["wiki_pages", "wiki_history", "wiki_comments", "wiki_members"], BK_META = ["settings", "people"];
@@ -3388,7 +3397,7 @@ function openEditor(p, isNew){
   document.title = (isNew ? "새 페이지" : "편집: " + (p.title || "")) + " · " + SPACE;
   main().innerHTML = `
     <div class="edbar" id="edbar">
-      <select id="blk" title="글 모양"><option value="p">본문</option><option value="h1">제목 1</option><option value="h2">제목 2</option><option value="h3">제목 3</option><option value="h4">제목 4</option><option value="h5">제목 5</option><option value="h6">제목 6</option></select><select id="lhSel" title="행간 (줄 사이 간격)"><option value="">행간 보통</option><option value="lh-1">행간 좁게</option><option value="lh-3">행간 넓게</option><option value="lh-4">행간 아주 넓게</option></select>
+      <select id="blk" title="글 모양"><option value="p">본문</option><option value="h1">제목 1</option><option value="h2">제목 2</option><option value="h3">제목 3</option><option value="h4">제목 4</option><option value="h5">제목 5</option><option value="h6">제목 6</option></select><select id="fsSel" title="글자 크기 (표 안이면 표 전체)"><option value="">글자 보통</option><option value="fs-1">글자 아주 작게</option><option value="fs-2">글자 작게</option><option value="fs-4">글자 크게</option><option value="fs-5">글자 아주 크게</option></select><select id="lhSel" title="행간 (줄 사이 간격)"><option value="">행간 보통</option><option value="lh-1">행간 좁게</option><option value="lh-3">행간 넓게</option><option value="lh-4">행간 아주 넓게</option></select>
       <span class="sep"></span>
       <button class="t" data-cmd="bold" title="굵게 (Ctrl+B)"><b>B</b></button><button class="t" data-cmd="italic" title="기울임 (Ctrl+I)"><i>I</i></button><button class="t" data-cmd="underline" title="밑줄 (Ctrl+U)"><u>U</u></button><button class="t" data-cmd="strikeThrough" title="취소선 (Ctrl+Shift+S)"><s>S</s></button><button class="t" data-act="code" title="코드 (Ctrl+Shift+M)">&lt;/&gt;</button><button class="t hlb hl-y" id="hlBtn" data-act="hl" title="형광펜 (Ctrl+Alt+Y) · 칠한 곳에서 누르면 지우기"><span>가</span></button><button class="t hlm" data-act="hlm" title="형광펜 색 고르기">▾</button>
       <span class="sep"></span>
@@ -3451,8 +3460,10 @@ function wireEditor(id, isNew){
   function onSel(){ if (!ed || !document.body.contains(ed)) { document.removeEventListener("selectionchange", onSel); return; } saveSel(); syncBar(); placeTblBar(); }
   const lhSel = $("#lhSel");
   lhSel.onchange = () => { restoreSel(); setLineHeight(lhSel.value); ed.focus(); };
+  const fsSel = $("#fsSel"); fsSel.onchange = () => { restoreSel(); setFontSize(fsSel.value); ed.focus(); syncBar(); };
   const syncBar = () => { const b = curBlock(); const tag = b && b.nodeType === 1 ? b.tagName.toLowerCase() : "p"; blk.value = /^h[1-6]$/.test(tag) ? tag : "p";
-    { const bb = blocksInSel()[0]; lhSel.value = bb ? (["lh-1", "lh-3", "lh-4"].find(c => bb.classList.contains(c)) || "") : ""; }
+    { const bb = blocksInSel()[0]; lhSel.value = bb ? (["lh-1", "lh-3", "lh-4"].find(c => bb.classList.contains(c)) || "") : "";
+      const ft = fsTargets()[0]; fsSel.value = ft ? (FS.find(c => ft.classList.contains(c)) || "") : ""; }
     ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"].forEach(c => { const x = bar.querySelector(`[data-cmd="${c}"]`); try { x.classList.toggle("on", document.queryCommandState(c)); } catch {} }); };
   bar.addEventListener("mousedown", e => { if (e.target.closest("button.t")) e.preventDefault(); });
   blk.onchange = () => { restoreSel(); snapNow(); document.execCommand("formatBlock", false, "<" + blk.value + ">"); ed.focus(); };
