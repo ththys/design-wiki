@@ -982,6 +982,10 @@ with sync_playwright() as p:
     pg.click("#edSave"); pg.wait_for_timeout(400)
     sz = pg.evaluate("[getComputedStyle(document.querySelector('#pDoc p')).fontSize, getComputedStyle(document.querySelector('#pDoc td')).fontSize]")
     check("글자 크기: 본문 줄 작게·표 전체 아주 작게·저장", '<p class="fs-2">본문</p>' in html and '<table class="fs-1">' in html and sz == ["13.5px", "12px"], f"{html},{sz}")
+
+    # 66) 목록 한 칸·문단 하나를 복사해 붙여 넣으면 글머리 없이 글만
+    r = pg.evaluate("[oneLine('<ul><li><ul><li>피격된 대상을 <b>밀어낼</b> 거리</li></ul></li></ul>'), oneLine('<p>한 줄</p>'), oneLine('<ul><li>a</li><li>b</li></ul>'), oneLine('<p>a</p><p>b</p>')]")
+    check("한 줄 붙여 넣기는 글머리·문단 빼고 글만 (여러 줄은 그대로)", r == ["피격된 대상을 <b>밀어낼</b> 거리", "한 줄", "<ul><li>a</li><li>b</li></ul>", "<p>a</p><p>b</p>"], f"{r}")
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

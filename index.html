@@ -1052,6 +1052,20 @@ function wireCellSelect(){
   document.addEventListener("selectionchange", () => { if (!tsel) return; const s = getSelection(); if (s.rangeCount && !s.isCollapsed && !tsel.tbl.contains(s.anchorNode)) clearTsel(); });
 }
 
+/* 한 줄(목록 한 칸·문단 하나)만 복사해 붙여 넣으면 글머리·문단 껍데기는 빼고 글만 넣기 */
+function oneLine(html){
+  const t = document.createElement("template"); t.innerHTML = html; let box = t.content;
+  const kids = b => [...b.childNodes].filter(n => !(n.nodeType === 3 && !n.data.trim()));
+  for (let i = 0; i < 8; i++) { const k = kids(box); if (k.length !== 1 || k[0].nodeType !== 1) break; const el = k[0];
+    if (/^(UL|OL)$/.test(el.tagName)) { const li = kids(el); if (li.length !== 1 || li[0].tagName !== "LI") break; box = li[0]; continue; }
+    if (el.tagName === "LI" || /^(P|DIV|H[1-6])$/.test(el.tagName) && box !== t.content) { box = el; continue; }
+    if (el.tagName === "P" && box === t.content) { box = el; continue; }
+    break; }
+  if (box === t.content) return html;
+  if (kids(box).some(n => n.nodeType === 1 && /^(UL|OL|P|DIV|TABLE|H[1-6]|BLOCKQUOTE|PRE|FIGURE)$/.test(n.tagName))) return html;
+  return box.innerHTML;
+}
+
 function prepEditor(root){
   if (root === ed) root.querySelectorAll("td,th").forEach(c => { if (!c.childNodes.length) c.innerHTML = "<br>"; });
   root.querySelectorAll("span.status,span.mention,span.ick,time.date,div.toc,div.include").forEach(x => x.contentEditable = "false"); markDue(root);
@@ -3585,7 +3599,7 @@ function wireEditor(id, isNew){
       if (h && /<table/i.test(h)) { const t = document.createElement("template"); t.innerHTML = h; const tb = t.content.querySelector("table"); if (tb) g = [...tb.rows].map(r => [...r.cells].map(c => c.innerText != null ? c.textContent.trim() : ""));
       } else if (tp && /\t/.test(tp)) g = tp.replace(/\r?\n$/, "").split(/\r?\n/).map(l => l.split("\t"));
       if (g && (g.length > 1 || g[0].length > 1)) { e.preventDefault(); pasteGridInto(inCell, g); return; } }
-    if (h) { e.preventDefault(); snapNow(); document.execCommand("insertHTML", false, sanitize(h)); fixLinks(ed); wrapStrayMedia(ed); prepEditor(ed); return; }
+    if (h) { e.preventDefault(); snapNow(); document.execCommand("insertHTML", false, oneLine(sanitize(h))); fixLinks(ed); wrapStrayMedia(ed); prepEditor(ed); return; }
     const t = e.clipboardData.getData("text/plain");
     if (!e.target.closest("td,th,pre,code")) { const g = dataGrid(t); if (g && g.length >= 2) { e.preventDefault(); snapNow(); document.execCommand("insertHTML", false, sanitize(gridTable(g))); prepEditor(ed); toast(`표로 넣었어요 (${g.length - 1}줄) — 글자 그대로 원하면 Ctrl+Z 뒤 Ctrl+Shift+V`); return; } }
     if (/^https?:\/\/\S+$/.test(t.trim())) { e.preventDefault(); const s = getSelection(); if (!s.isCollapsed) document.execCommand("createLink", false, t.trim()); else document.execCommand("insertHTML", false, `<a href="${esc(t.trim())}">${esc(t.trim())}</a>&nbsp;`); }
