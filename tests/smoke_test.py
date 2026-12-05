@@ -1051,6 +1051,10 @@ with sync_playwright() as p:
     out = pg.evaluate("""(() => { const r = diffPages({ title: 'A', html: '<ul><li>가</li><li>나</li></ul>' }, { title: 'A', html: '<ul><li>가</li><li>나 고침</li><li>다</li></ul>' }); return [r.add, r.del, r.html.includes('<ins>고침</ins>')]; })()""")
     check("수정 기록 비교: 더한 줄·뺀 줄·낱말 색칠", out[0] == 2 and out[1] == 1 and out[2], str(out))
 
+    # 라벨: 정리·모아보기 블록
+    out = pg.evaluate("""(() => [cleanLabels([' 몽타주 ', '몽타주', 'Task,x', '']).join('|'), sanitize('<div class="lbox" data-labels="몽타주, Task">a</div>')])()""")
+    check("라벨: 정리·모아보기 블록 저장", out[0] == "몽타주|Task x" and out[1] == '<div class="lbox" data-labels="몽타주,Task"></div>', str(out))
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
