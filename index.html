@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>디자인 위키</title>
-<script>try{var t=localStorage.getItem("wiki-theme"),r=document.documentElement,D=["dark","night","forest","grape"];if(/^(light|dark|paper|mint|night|forest|grape)$/.test(t||""))r.dataset.theme=t;r.dataset.tone=t&&t!=="auto"?(D.indexOf(t)>=0?"dark":"light"):(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){}</script>
+<script>try{var t=localStorage.getItem("wiki-theme"),r=document.documentElement,D=["dark","night","forest","grape","dim","slate"];if(/^(light|dark|paper|mint|night|forest|grape|fog|sand|dim|slate)$/.test(t||""))r.dataset.theme=t;r.dataset.tone=t&&t!=="auto"?(D.indexOf(t)>=0?"dark":"light"):(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -47,6 +47,26 @@
   --bg:#1a1625; --side:#14111d; --panel:#221d30; --ink:#e8e3f3; --sub:#c2b8d9; --muted:#998fb3; --line:#3a3252; --line2:#2b2540;
   --hover:#2b2540; --sel:#33285a; --brand:#a98bff; --brand-h:#c4b0ff; --brand-ink:#1a1625; --danger:#ff7b8a;
   --info:#1f2a48; --note:#2f2650; --warn:#3a3218; --ok:#183329; --err:#46202a; --code:#14111d; --shadow:0 8px 24px rgba(0,0,0,.5),0 0 1px rgba(255,255,255,.2);
+}
+:root[data-theme="fog"]{
+  --bg:#e4e7eb; --side:#d8dce2; --panel:#eceef1; --ink:#1f2933; --sub:#3e4c59; --muted:#5f6b78; --line:#c5cbd3; --line2:#d3d8de;
+  --hover:#d6dbe1; --sel:#cfdcf0; --brand:#2f5fae; --brand-h:#244c8f; --brand-ink:#ffffff; --code:#dde1e6;
+  --info:#d9e4f3; --note:#e0dcef; --warn:#ece3c4; --ok:#d3e8dd; --err:#efd8d6;
+}
+:root[data-theme="sand"]{
+  --bg:#e6dfd2; --side:#dbd2c2; --panel:#eee8dd; --ink:#2e271e; --sub:#4d4335; --muted:#6e6252; --line:#cbc0ad; --line2:#d8cfbf;
+  --hover:#dad1c1; --sel:#e3d2b3; --brand:#9a5a1c; --brand-h:#7d4815; --brand-ink:#ffffff; --code:#e0d8c9;
+  --info:#dde3e8; --note:#e3dce8; --warn:#ecdfb8; --ok:#d6e3d2; --err:#ecd6cf;
+}
+:root[data-theme="dim"]{
+  --bg:#2d333b; --side:#262c33; --panel:#343b44; --ink:#d5dde6; --sub:#adbac7; --muted:#8b98a6; --line:#444c56; --line2:#3a414a;
+  --hover:#3a414a; --sel:#2f4262; --brand:#6cb6ff; --brand-h:#96d0ff; --brand-ink:#22272e; --danger:#f47067;
+  --info:#2c3d57; --note:#3a3552; --warn:#45402a; --ok:#2a4238; --err:#4d3131; --code:#262c33; --shadow:0 8px 24px rgba(0,0,0,.35),0 0 1px rgba(255,255,255,.2);
+}
+:root[data-theme="slate"]{
+  --bg:#3b424c; --side:#333a43; --panel:#434b56; --ink:#e3e8ee; --sub:#c0c9d3; --muted:#9ba6b2; --line:#56606c; --line2:#4a535e;
+  --hover:#4a535e; --sel:#3d5373; --brand:#7fc0ff; --brand-h:#a6d4ff; --brand-ink:#2a3038; --danger:#ff8a80;
+  --info:#3a4d68; --note:#4a4563; --warn:#585136; --ok:#385246; --err:#5c3d3d; --code:#333a43; --shadow:0 8px 24px rgba(0,0,0,.3),0 0 1px rgba(255,255,255,.2);
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -3886,8 +3906,9 @@ async function uploadFiles(files){
 /* ───────── 로그인·시작 ───────── */
 const THEMES = [["auto", "시스템 따라가기", "컴퓨터 설정에 맞춰 밝게·어둡게", "linear-gradient(135deg,#fff 50%,#1d2125 50%)"],
   ["light", "라이트", "기본 밝은 화면", "#ffffff"], ["paper", "종이", "따뜻한 미색, 눈이 편한 밝은 화면", "#fbf8f1"], ["mint", "민트", "옅은 초록빛 밝은 화면", "#e8f3ed"],
+  ["fog", "안개", "회색 중간 밝기, 덜 눈부심", "#e4e7eb"], ["sand", "모래", "따뜻한 베이지 중간 밝기", "#e6dfd2"], ["dim", "흐린 다크", "덜 까만 어두운 화면", "#2d333b"], ["slate", "석판", "회청색, 다크보다 밝음", "#3b424c"],
   ["dark", "다크", "기본 어두운 화면", "#1d2125"], ["night", "밤바다", "남색 어두운 화면", "#0f1729"], ["forest", "숲", "초록빛 어두운 화면", "#141c18"], ["grape", "포도", "보랏빛 어두운 화면", "#1a1625"]];
-const DARK_THEMES = ["dark", "night", "forest", "grape"];
+const DARK_THEMES = ["dark", "night", "forest", "grape", "dim", "slate"];
 const curTheme = () => document.documentElement.dataset.theme || "auto";
 const isDark = () => document.documentElement.dataset.tone === "dark";
 function applyTheme(k){ const r = document.documentElement;
