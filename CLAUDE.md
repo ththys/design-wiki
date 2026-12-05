@@ -4,7 +4,7 @@
 
 - 사이트: https://ththys.github.io/design-wiki/ (GitHub Pages, `main` 브랜치 루트, `.nojekyll`)
 - 저장소: https://github.com/ththys/design-wiki — **공개 저장소**. 이메일·실명·비밀번호를 커밋하지 말 것
-- Firebase: 위키 전용 프로젝트 `design-wiki-a7fb4` (2026-11-30에 `monster-ref`에서 옮김. `config.js`의 `firebaseFrom`=예전 프로젝트, 옮기기용)
+- Firebase: 위키 전용 프로젝트 `design-wiki-a7fb4` (2026-11-30에 `monster-ref`에서 옮김, 12-05 옮기기 완료 확인 후 `firebaseFrom` 설정과 "바로 가져오기" 기능(`migrateFromOld`) 모두 지움. 옮길 일이 있으면 백업 파일 내려받기·가져오기를 씀)
 - Cloudinary: cloud `evqhgyll`, preset `monster_ref`(Unsigned, 사용자의 다른 앱 "레퍼런스 아카이브"와 같이 씀), 위키 업로드는 `wiki` 폴더
 
 ## 사용자와 소통하는 방식
@@ -33,7 +33,7 @@
 | 파일 | 내용 |
 |---|---|
 | `index.html` | 앱 전체 (약 4,000줄, CSS+JS 한 파일). 외부: Google Fonts, Firebase compat SDK 10.12.2 |
-| `config.js` | `spaceName`, `firebase`(웹 설정, 공개돼도 되는 값), `firebaseFrom`(예전 프로젝트), `cloudinary[]`(새 업로드는 마지막 계정), `notify.emailjs`(비어 있음, 안 씀) |
+| `config.js` | `spaceName`, `firebase`(웹 설정, 공개돼도 되는 값), `cloudinary[]`(새 업로드는 마지막 계정), `notify.emailjs`(비어 있음, 안 씀) |
 | `firestore.rules.wiki-own.txt` | **지금 쓰는** 위키 전용 프로젝트 규칙 전체(관리자 이메일은 `me@example.com` 자리표시자) |
 | `firestore.rules.wiki.txt` | 예전(monster-ref 공유) 시절 위키 부분 규칙 |
 | `tests/smoke_test.py` | Playwright 스모크 테스트 |

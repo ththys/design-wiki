@@ -611,7 +611,7 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .refbox.rb-top{float:right;margin:14px 0 10px 18px}
 .refbox.rb-empty{opacity:.45;border-style:dashed;cursor:pointer} .refbox.rb-empty:hover{opacity:1}
 .rb-h{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:12px;color:var(--sub);margin-bottom:4px}
-.rb-add{border:0;background:none;color:var(--sub);font-size:16px;cursor:pointer;padding:0 4px;border-radius:4px} .rb-add:hover{background:var(--hover);color:var(--brand)}
+.rb-add{border:0;background:none;color:var(--sub);font-size:16px;cursor:pointer;padding:0 4px;border-radius:4px} .rb-add:hover{background:var(--hover);color:var(--brand)} .rb-btns{display:flex;gap:2px} #refLinks{font-size:13px}
 .rb-i{display:flex;align-items:center;gap:4px;padding:3px 0;border-top:1px solid var(--line)} .rb-i:first-of-type{border-top:0}
 .rb-i a{flex:1;min-width:0;color:var(--brand);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rb-i a:hover{text-decoration:underline}
 .rb-x{border:0;background:none;color:var(--muted);cursor:pointer;opacity:0;font-size:11px} .rb-i:hover .rb-x{opacity:1} .rb-x:hover{color:#e5484d}
@@ -2462,7 +2462,8 @@ const cwStyle = () => `--cw:${WIDTHS.find(x => x[0] === curWidth())[2]}`;
 const widthBtn = () => { const k = curWidth(), w = WIDTHS.find(x => x[0] === k); return `<button class="btn sm subtle wbtn" data-wbtn title="본문 너비: ${w[1]} (누를 때마다 보통 → 넓게 → 더 넓게 → 전체)">↔ ${w[1]}</button>`; };
 function cycleWidth(){ const i = WIDTHS.findIndex(x => x[0] === curWidth()), n = WIDTHS[(i + 1) % WIDTHS.length];
   localStorage.setItem("wiki-width", n[0]); document.querySelectorAll(".content.cwv,.below.cwv").forEach(x => x.style.cssText = cwStyle());
-  document.querySelectorAll("[data-wbtn]").forEach(b => b.outerHTML = widthBtn()); toast("본문 너비: " + n[1]); }
+  document.querySelectorAll("[data-wbtn]").forEach(b => b.outerHTML = widthBtn()); toast("본문 너비: " + n[1]);
+  dispatchEvent(new Event("resize")); /* 참조 시스템 상자·옆 댓글 자리 다시 잡기 (오른쪽으로 삐져나가 가로 막대 생기던 것) */ }
 document.addEventListener("click", e => { if (e.target.closest("[data-wbtn]")) cycleWidth(); });
 function wireSideResize(){
   const r = document.documentElement, set = w => r.style.setProperty("--sw", w + "px");
@@ -2470,9 +2471,9 @@ function wireSideResize(){
   const h = document.createElement("div"); h.className = "side-rz"; h.title = "끌어서 왼쪽 메뉴 너비 바꾸기 (두 번 누르면 원래대로)"; $(".side").appendChild(h);
   h.addEventListener("pointerdown", e => { e.preventDefault(); document.body.classList.add("rzing");
     const mv = ev => set(Math.max(200, Math.min(600, Math.round(ev.clientX))));
-    const up = ev => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); document.body.classList.remove("rzing"); localStorage.setItem("wiki-sidew", Math.max(200, Math.min(600, Math.round(ev.clientX)))); };
+    const up = ev => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); document.body.classList.remove("rzing"); localStorage.setItem("wiki-sidew", Math.max(200, Math.min(600, Math.round(ev.clientX)))); dispatchEvent(new Event("resize")); };
     addEventListener("pointermove", mv); addEventListener("pointerup", up); });
-  h.addEventListener("dblclick", () => { r.style.removeProperty("--sw"); localStorage.removeItem("wiki-sidew"); });
+  h.addEventListener("dblclick", () => { r.style.removeProperty("--sw"); localStorage.removeItem("wiki-sidew"); dispatchEvent(new Event("resize")); });
 }
 
 /* ───────── 목록·들여쓰기 키 (Tab / Shift+Tab / Backspace / Enter) — 컨플루언스처럼 ───────── */
@@ -2899,7 +2900,7 @@ function xBlockKeys(e){
 /* 📎 참조 시스템: 페이지마다 오른쪽 위에 참고할 페이지 링크 모음 (페이지 데이터 refs: [id]) */
 function refBoxHTML(p){
   const list = (p.refs || []).map(byId).filter(Boolean);
-  return `<aside class="refbox${list.length ? "" : " rb-empty"}" id="refBox"><div class="rb-h"><span>참조 시스템</span><button type="button" class="rb-add" id="refAdd" title="참조할 페이지 넣기">＋</button></div>
+  return `<aside class="refbox${list.length ? "" : " rb-empty"}" id="refBox"><div class="rb-h"><span>참조 시스템</span><span class="rb-btns"><button type="button" class="rb-add" id="refLinks" title="본문에 링크된 페이지를 모두 넣기">🔗</button><button type="button" class="rb-add" id="refAdd" title="참조할 페이지 넣기">＋</button></span></div>
     ${list.length ? list.map(x => `<div class="rb-i"><a href="#/p/${esc(x.id)}" title="${esc(pathOf(x).map(y => y.title).join(" / "))}">${esc(x.title || "제목 없음")}</a><button type="button" class="rb-x" data-rx="${esc(x.id)}" title="빼기">✕</button></div>`).join("") : `<div class="rb-e">＋를 눌러 참조할 페이지를 넣어요</div>`}</aside>`;
 }
 function placeRefBox(){ const b = $("#refBox"); if (!b) return; const c = b.parentElement, m = main(); b.classList.remove("rb-side", "rb-top");
@@ -2909,6 +2910,10 @@ function wireRefBox(id){
   const b = $("#refBox"); if (!b) return; placeRefBox();
   b.onclick = async e => {
     const x = e.target.closest("[data-rx]"); if (x) { const p = byId(id); await saveRefs(id, (p.refs || []).filter(r => r !== x.dataset.rx)); return; }
+    if (e.target.closest("#refLinks")) { const p = byId(id); if (!p) return; const have = p.refs || [];
+      const add = linksOfPage(p).filter(r => r !== id && byId(r) && !have.includes(r));
+      if (!add.length) { toast(linksOfPage(p).length ? "본문 링크는 이미 다 들어 있어요" : "본문에 다른 페이지 링크가 없어요"); return; }
+      await saveRefs(id, [...have, ...add]); toast(`본문 링크 ${add.length}개를 넣었어요`); return; }
     if (e.target.closest("#refAdd") || (b.classList.contains("rb-empty") && !e.target.closest("a"))) openRefPicker(id);
   };
 }
@@ -3066,21 +3071,6 @@ async function bkCollect(db, msg){ const data = {};
 async function bkWrite(D, msg){ const jobs = []; [...BK_COLS, "wiki_meta"].forEach(c => (D[c] || []).forEach(x => { if (x && x.id && x.d) jobs.push([c, x.id, x.d]); })); let done = 0;
   for (let i = 0; i < jobs.length; i += 400) { const bt = fs.batch(); jobs.slice(i, i + 400).forEach(([c, id, d]) => { if (c === "wiki_meta" && id === "settings") d = { signupClosed: !!d.signupClosed, at: Date.now() }; bt.set(fs.collection(c).doc(id), bkRevive(d), c === "wiki_meta" && id !== "settings" ? { merge: true } : undefined); }); await bt.commit(); done += Math.min(400, jobs.length - i); msg.textContent = `가져오는 중… ${done} / ${jobs.length}`; }
   return jobs.length; }
-/* 파일 없이 바로: 예전 Firebase 프로젝트(config의 firebaseFrom)에 한 번 더 로그인해서 읽고, 지금 프로젝트에 씀 */
-function migrateFromOld(msg){
-  const F = CFG.firebaseFrom; if (!F || !F.projectId) return;
-  modal(`<header><h2>${esc(F.projectId)}에서 바로 가져오기</h2></header><div class="mb"><p style="margin:0 0 10px;color:var(--sub)">예전 위키에 쓰던 <b>관리자 계정</b>으로 한 번 더 로그인하면, 그쪽 페이지·히스토리·댓글·팀원 목록을 읽어서 여기에 그대로 넣어요. 파일은 안 생겨요.</p>
-    <button class="btn" id="mgG" style="width:100%">구글 계정으로 로그인</button><div style="text-align:center;color:var(--muted);font-size:12px;margin:8px 0">또는</div>
-    <form id="mgF"><input id="mgE" type="email" placeholder="이메일" style="width:100%;margin-bottom:6px" autocomplete="username"><input id="mgP" type="password" placeholder="비밀번호" style="width:100%" autocomplete="current-password"><button class="btn primary" style="width:100%;margin-top:8px">이메일로 로그인하고 가져오기</button></form>
-    <p id="mgM" style="margin:10px 0 0;color:var(--sub);font-size:13px"></p></div><footer><button class="btn subtle" data-close>닫기</button></footer>`);
-  const app = firebase.apps.find(a => a.name === "old") || firebase.initializeApp(F, "old"), oa = app.auth(), m = $("#mgM");
-  const go = async () => { try { m.textContent = "읽는 중…"; const D = await bkCollect(app.firestore(), m); const n = (D.wiki_pages || []).length;
-      if (!n) { m.textContent = "예전 프로젝트에 페이지가 없거나 읽을 권한이 없어요"; return; }
-      const cnt = await bkWrite(D, m); m.textContent = `다 가져왔어요 — 페이지 ${n}개 포함 ${cnt}개`; msg.textContent = m.textContent; toast("예전 위키 내용을 가져왔어요"); oa.signOut().catch(() => {}); }
-    catch (ex) { m.textContent = "멈췄어요: " + (/permission/i.test(ex.code || "") ? "권한이 없어요 (양쪽 다 관리자 계정인지, 새 규칙을 게시했는지 확인)" : (ex.code || ex.message || "")); } };
-  $("#mgG").onclick = async () => { try { await oa.signInWithPopup(new firebase.auth.GoogleAuthProvider()); go(); } catch (ex) { m.textContent = "구글 로그인이 안 돼요 (" + (ex.code || "") + ") — 이메일로 해 보세요"; } };
-  $("#mgF").onsubmit = async e => { e.preventDefault(); try { await oa.signInWithEmailAndPassword($("#mgE").value.trim(), $("#mgP").value); go(); } catch { m.textContent = "이메일이나 비밀번호가 맞지 않아요"; } };
-}
 async function backupWiki(btn, msg){
   btn.disabled = true; const out = { app: "design-wiki", v: 1, at: Date.now(), from: mode === "cloud" ? ((CFG.firebase || {}).projectId || "") : "local", data: {} };
   try {
@@ -4067,8 +4057,8 @@ function showMembers(){
   <div class="sec"><h3>팀원 ${members.length}</h3>${members.length ? `<div class="plist">${members.map(m => `<div class="mrow"><span class="avatar" style="cursor:default">${esc(initials(m.name || m.email))}</span>
       <span class="pm"><b>${esc(m.name || m.email)}</b><small>${esc(m.email)} · ${ago(m.at)} 승인</small></span><button class="btn sm" data-rm="${esc(m.email)}">내보내기</button></div>`).join("")}</div>` : `<p style="color:var(--muted)">승인한 팀원이 아직 없어요. (규칙에 직접 적은 관리자는 여기 안 보여요)</p>`}</div>
   <div class="sec"><h3>백업 · 옮기기</h3><p style="color:var(--sub);margin:0 0 10px">페이지·히스토리·댓글·팀원 목록·설정을 파일 하나로 내려받아요. 다른 Firebase 프로젝트로 옮길 때는 새 곳에서 <b>가져오기</b>를 누르면 그대로 들어가요. (이미지는 Cloudinary에 있어서 따로 안 옮겨도 돼요 · 즐겨찾기·알림은 안 옮겨져요)</p>
-    <div class="fe-row"><button class="btn primary" id="bkOut">⬇ 백업 내려받기</button><label class="btn" style="cursor:pointer">⬆ 백업 가져오기<input type="file" accept=".json,application/json" id="bkIn" hidden></label>${CFG.firebaseFrom && CFG.firebaseFrom.projectId && CFG.firebaseFrom.projectId !== (CFG.firebase || {}).projectId ? `<button class="btn primary" id="bkMig">↪ ${esc(CFG.firebaseFrom.projectId)}에서 바로 가져오기</button>` : ""}<span id="bkMsg" style="color:var(--sub);font-size:13px"></span></div></div></div>`;
-  $("#bkOut").onclick = () => backupWiki($("#bkOut"), $("#bkMsg")); if ($("#bkMig")) $("#bkMig").onclick = () => migrateFromOld($("#bkMsg")); $("#bkIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restoreWiki(f, $("#bkMsg")); };
+    <div class="fe-row"><button class="btn primary" id="bkOut">⬇ 백업 내려받기</button><label class="btn" style="cursor:pointer">⬆ 백업 가져오기<input type="file" accept=".json,application/json" id="bkIn" hidden></label><span id="bkMsg" style="color:var(--sub);font-size:13px"></span></div></div></div>`;
+  $("#bkOut").onclick = () => backupWiki($("#bkOut"), $("#bkMsg")); $("#bkIn").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) restoreWiki(f, $("#bkMsg")); };
   $("#sgToggle").onclick = async () => { const next = !signupClosed, b = $("#sgToggle"); b.disabled = true;
     try { await SETTINGS().set({ signupClosed: next, at: Date.now() }); /* 누구나 읽는 문서라 이메일 등은 안 남김 */ signupClosed = next; toast(next ? "가입 신청을 막았어요" : "가입 신청을 다시 받아요"); showMembers(); }
     catch (ex) { b.disabled = false; toast("바꾸지 못했어요: " + (/permission/i.test(ex.code || "") ? "Firestore 규칙에 wiki_meta/settings 부분을 넣어 주세요" : (ex.code || ""))); } };

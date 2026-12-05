@@ -1004,6 +1004,15 @@ with sync_playwright() as p:
     pg.click('[data-oe="ok"]'); pg.wait_for_timeout(150)
     check("표를 드래그(또는 칸 고르기)해서 옵션 패널 만들기", tbl_ok and tn2 == ["FlagName", "Operation", "Duration"], f"{tt},{tn},{tk},{tv},{td_},{tn2}")
 
+    # 참조 시스템 🔗: 본문에 링크된 페이지를 한 번에 넣기
+    lid = pg.evaluate("""(() => { const d = JSON.parse(localStorage.getItem('wiki-v1')); const t = d.pages.find(p => p.id !== 'cm1' && !p.trashedAt);
+      const p = d.pages.find(p => p.id === 'cm1'); p.html = (p.html || '') + `<p><a data-page="${t.id}" href="#/p/${t.id}" class="plink">x</a></p>`; p.links = [t.id]; p.refs = [];
+      localStorage.setItem('wiki-v1', JSON.stringify(d)); return t.id; })()""")
+    pg.goto(URL + "#/p/cm1"); pg.reload(); pg.wait_for_timeout(400)
+    pg.click("#refLinks"); pg.wait_for_timeout(300); one = pg.locator("#refBox .rb-i a").count() == 1
+    pg.click("#refLinks"); pg.wait_for_timeout(300); still = pg.locator("#refBox .rb-i a").count() == 1
+    check("참조 시스템 🔗: 본문 링크 넣기·중복 안 넣음", one and still, f"{one},{still},{lid}")
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
