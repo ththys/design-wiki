@@ -269,7 +269,7 @@ body.col-rs-drag{user-select:none}
 .doc .ptree .pt-n{color:var(--muted);font-size:12px;margin-left:6px}
 .doc .include{border-left:3px solid var(--note-b);padding:2px 0 2px 14px;margin:0 0 14px}
 .doc .include .incl-hd{font-size:12px;color:var(--muted);margin-bottom:6px}
-.editor .toc,.editor .ptree,.editor .lbox,.editor .include{border:0;background:var(--hover);border-radius:4px;padding:10px 14px;color:var(--sub);font-size:13px;user-select:none;cursor:default}
+.editor .toc,.editor .ptree,.editor .ptable,.editor .lbox,.editor .include{border:0;background:var(--hover);border-radius:4px;padding:10px 14px;color:var(--sub);font-size:13px;user-select:none;cursor:default}
 .editor .status,.editor time.date{cursor:pointer}
 .chippop{position:fixed;z-index:45;background:var(--panel);border-radius:6px;box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:8px;width:250px}
 .chippop .sw{display:flex;gap:4px;flex-wrap:wrap}
@@ -321,6 +321,8 @@ body.col-rs-drag{user-select:none}
 .lbl-x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:10px;padding:0 4px;border-radius:8px;opacity:0;transition:opacity .1s} .lbl:hover .lbl-x{opacity:1} .lbl-x:hover{color:var(--danger)}
 .lbl-add{border:1px dashed var(--line);background:none;color:var(--muted);border-radius:12px;padding:1px 9px;font-size:12px;cursor:pointer} .lbl-add:hover{color:var(--brand);border-color:var(--brand)}
 .lbl-in{height:24px;font-size:12px;padding:1px 8px;border-radius:12px;width:160px}
+.doc .ptable{margin:0 0 16px} .doc .ptable .pt-bar{display:flex;align-items:center;gap:8px;margin-bottom:6px} .doc .ptable .pt-bar .pt-hd{font-weight:600;font-size:12px;color:var(--muted)} .doc .ptable .pt-bar input{height:26px;font-size:12px;padding:2px 8px;width:200px;margin-left:auto}
+.doc .ptable table{table-layout:auto!important;font-size:13px} .doc .ptable th{white-space:nowrap} .doc .ptable td:nth-child(4),.doc .ptable td:nth-child(5),.doc .ptable td:nth-child(6){white-space:nowrap;width:1%} .doc .ptable td,.doc .ptable th{padding:5px 9px} .doc .ptable td small{color:var(--muted)} .doc .ptable td .lbl{margin:1px 3px 1px 0} .doc .ptable a{text-decoration:none} .doc .ptable a:hover{text-decoration:underline} .doc .ptable tr.cur td{background:var(--sel)}
 .doc .lbox{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:0 0 16px;font-size:14px}
 .doc .lbox .lb-hd{font-weight:600;font-size:12px;color:var(--muted);margin-bottom:8px}
 .doc .lbox .lb-g{margin:0 0 10px} .doc .lbox .lb-g:last-child{margin-bottom:0} .doc .lbox .lb-gh{margin-bottom:3px}
@@ -968,6 +970,7 @@ function sanitize(html){
         if (cl.contains("tline")) { const e = doc.createElement("div"); e.className = "tline"; e.setAttribute("data-tline", JSON.stringify(parseTlineAttr(n.getAttribute("data-tline")))); out.appendChild(e); return; }
         if (cl.contains("gantt")) { const e = doc.createElement("div"); e.className = "gantt"; e.setAttribute("data-gantt", JSON.stringify(parseGanttAttr(n.getAttribute("data-gantt")))); out.appendChild(e); return; }
         if (cl.contains("toc")) { const e = doc.createElement("div"); e.className = "toc"; out.appendChild(e); return; }
+        if (cl.contains("ptable")) { const e = doc.createElement("div"); e.className = "ptable"; e.setAttribute("data-scope", n.getAttribute("data-scope") === "sub" ? "sub" : "all"); out.appendChild(e); return; }
         if (cl.contains("lbox")) { const e = doc.createElement("div"); e.className = "lbox"; e.setAttribute("data-labels", cleanLabels(String(n.getAttribute("data-labels") || "").split(",")).join(",")); out.appendChild(e); return; }
         if (cl.contains("ptree")) { const e = doc.createElement("div"); e.className = "ptree"; e.setAttribute("data-scope", n.getAttribute("data-scope") === "sub" ? "sub" : "all"); out.appendChild(e); return; }
         if (cl.contains("include")) { const pg = n.getAttribute("data-page"); if (pg && /^[\w-]+$/.test(pg)) { const e = doc.createElement("div"); e.className = "include"; e.setAttribute("data-page", pg); out.appendChild(e); } return; }
@@ -1054,7 +1057,9 @@ function renderExtras(root, curId, depth){
   root.querySelectorAll("div.gantt:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountGantt(x, parseGanttAttr(x.getAttribute("data-gantt"))); });
   root.querySelectorAll("div.tline:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountTline(x, parseTlineAttr(x.getAttribute("data-tline"))); });
   root.querySelectorAll("table").forEach(makeSortable); markDue(root);
-  if (depth > 0) { root.querySelectorAll("div.toc,div.ptree,div.lbox").forEach(b => b.remove()); return; }
+  if (depth > 0) { root.querySelectorAll("div.toc,div.ptree,div.ptable,div.lbox").forEach(b => b.remove()); return; }
+  root.querySelectorAll("div.ptable").forEach(b => { b.innerHTML = ptableHTML(b.getAttribute("data-scope") === "sub" ? curId : null, curId); const t = b.querySelector("table"); if (t) makeSortable(t);
+    const q = b.querySelector("input"); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); b.querySelectorAll("tbody tr").forEach(r => r.hidden = !!v && !r.textContent.toLowerCase().includes(v)); }; });
   root.querySelectorAll("div.lbox").forEach(b => b.innerHTML = lboxHTML(cleanLabels(String(b.getAttribute("data-labels") || "").split(","))));
   root.querySelectorAll("div.ptree").forEach(b => b.innerHTML = ptreeHTML(b.getAttribute("data-scope") === "sub" ? curId : null, curId));
   const hs = [...root.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter(h => !h.closest(".include") && h.textContent.trim());
@@ -1161,11 +1166,12 @@ function oneLine(html){
 
 function prepEditor(root){
   if (root === ed) root.querySelectorAll("td,th").forEach(c => { if (!c.childNodes.length) c.innerHTML = "<br>"; });
-  root.querySelectorAll("span.status,span.mention,span.ick,time.date,div.toc,div.ptree,div.lbox,div.include").forEach(x => x.contentEditable = "false"); markDue(root);
+  root.querySelectorAll("span.status,span.mention,span.ick,time.date,div.toc,div.ptree,div.ptable,div.lbox,div.include").forEach(x => x.contentEditable = "false"); markDue(root);
   root.querySelectorAll("div.flow").forEach(prepFlowBlock); root.querySelectorAll("div.gantt").forEach(prepGanttBlock); root.querySelectorAll("div.tline").forEach(prepTlineBlock); root.querySelectorAll("div.opts").forEach(prepOptsBlock);
   if (root === ed || (root && root.classList && root.classList.contains("rbox"))) wrapStrayMedia(root);
   root.querySelectorAll("span.ifig").forEach(x => x.contentEditable = "false");
   root.querySelectorAll("div.toc").forEach(x => x.textContent = "목차 — 보기 화면에서 이 페이지의 제목들이 여기에 나와요");
+  root.querySelectorAll("div.ptable").forEach(x => x.textContent = "📋 페이지 표 (" + (x.getAttribute("data-scope") === "sub" ? "이 페이지 아래" : "전체") + ") — 보기 화면에서 시스템명·라벨·작업 상태 표가 나와요");
   root.querySelectorAll("div.lbox").forEach(x => { const L = cleanLabels(String(x.getAttribute("data-labels") || "").split(",")); x.textContent = "🏷 라벨 모아보기 (" + (L.length ? L.join(", ") : "모든 라벨") + ") — 보기 화면에서 라벨별 페이지 목록이 나와요"; });
   root.querySelectorAll("div.ptree").forEach(x => x.textContent = "📂 페이지 트리 (" + (x.getAttribute("data-scope") === "sub" ? "이 페이지 아래" : "전체") + ") — 보기 화면에서 페이지 목록이 트리로 나와요");
   root.querySelectorAll("div.include").forEach(x => { const t = byId(x.dataset.page); x.textContent = "📄 페이지 불러오기: " + (t ? (t.title || "제목 없음") : "지워진 페이지") + " — 보기 화면에서 그 페이지 내용이 여기에 나와요"; });
@@ -3108,7 +3114,7 @@ function wireColResize(){
 function optsFromRange(rg){
   /* 고른 범위를 줄 목록으로 펴기: 목록이 아닌 줄 = 이름 후보, 목록 줄 = 속성 (목록 속 문단·div로 들어간 줄도 찾음) */
   const txt = el => (el.textContent || "").replace(/[​]/g, "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
-  const lines = [], SKIP = "div.opts,div.flow,div.gantt,div.tline,table,figure,pre,.toc,.ptree,.lbox,.include";
+  const lines = [], SKIP = "div.opts,div.flow,div.gantt,div.tline,table,figure,pre,.toc,.ptree,.ptable,.lbox,.include";
   const isBlockEl = x => x.nodeType === 1 && /^(P|H[1-6]|DIV|UL|OL|BLOCKQUOTE|TABLE|FIGURE|PRE)$/.test(x.tagName);
   const walk = (node, depth, pin) => { [...node.children].forEach(x => {
     if (x.matches(SKIP)) return;
@@ -3292,7 +3298,7 @@ document.addEventListener("mouseover", e => { const k = e.target.closest(".rcard
 function markQuotes(list){ /* 본문에서 인용된 글을 찾아 밑줄 (보기 화면만, 저장 안 됨) */
   const d = $("#pDoc"); if (!d) return; d.querySelectorAll("mark.cqm").forEach(m => m.replaceWith(...m.childNodes)); d.normalize();
   list.filter(c => c.quote && !c.parent).forEach(c => {
-    const nodes = [], walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) if (!n.parentElement.closest(".opts,.flow,.gantt,.tline,.toc,.ptree,.lbox")) nodes.push(n);
+    const nodes = [], walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) if (!n.parentElement.closest(".opts,.flow,.gantt,.tline,.toc,.ptree,.ptable,.lbox")) nodes.push(n);
     let flat = "", map = []; nodes.forEach((tn, k) => { for (let o = 0; o < tn.data.length; o++) if (!/\s/.test(tn.data[o])) { flat += tn.data[o]; map.push([k, o]); } });
     const q = c.quote.replace(/\s+/g, ""), at = q ? flat.indexOf(q) : -1; if (at < 0) return;
     const [sk, so] = map[at], [ek, eo] = map[at + q.length - 1];
@@ -3610,6 +3616,20 @@ function cleanLabels(a){ const seen = new Set(); return (a || []).map(x => Strin
 function allLabels(){ const m = new Map(); pages.forEach(p => (p.labels || []).forEach(l => m.set(l, (m.get(l) || 0) + 1))); return [...m].sort((a, b) => KO_SORT.compare(a[0], b[0])); }
 const labelPages = l => pages.filter(p => (p.labels || []).some(x => x.toLowerCase() === String(l).toLowerCase())).sort((a, b) => KO_SORT.compare(a.title || "", b.title || ""));
 const lblChip = (l, n) => `<span class="lbl ro"><a href="#/label/${encodeURIComponent(l)}">${esc(l)}</a>${n != null ? `<span class="lb-cnt">${n}</span>` : ""}</span>`;
+/* 📋 페이지 표: 트리 순서대로 한 줄씩 (시스템명·위치·라벨·작업 상태·마지막 수정) — 엑셀처럼 머리 행 눌러 정렬, 찾기 칸으로 거르기
+   작업 상태 = 본문 첫 상태 배지(작성중·초안 등), 없으면 제목의 (작성중) */
+function pageStatus(p){ const m = /<span class="status ?([a-z]*)"[^>]*>([^<]*)<\/span>/.exec(p.html || ""); if (m && m[2].trim()) return { c: m[1] || "grey", t: m[2].trim() };
+  const t = /\((작성중|초안|완료|검토중|보류)\)/.exec(p.title || ""); return t ? { c: t[1] === "완료" ? "green" : "red", t: t[1] } : null; }
+function ptableHTML(rootId, curId){
+  const rows = []; const rec = (pid, d) => { if (d > 15) return; kids(pid).forEach(p => { rows.push([p, d]); rec(p.id, d + 1); }); }; rec(rootId, 0);
+  if (!rows.length) return `<small style="color:var(--muted)">${rootId ? "하위 페이지가 없어요" : "페이지가 없어요"}</small>`;
+  const base = rootId ? pathOf(byId(rootId)).length : 0;
+  return `<div class="pt-bar"><span class="pt-hd">📋 페이지 표 — ${rootId ? "이 페이지 아래" : "전체"} (${rows.length}개)</span><input placeholder="찾기 (이름·라벨·상태)"></div>
+    <table><thead><tr><th>시스템명</th><th>위치</th><th>라벨</th><th>작업 상태</th><th>마지막 수정</th><th>버전</th></tr></thead><tbody>${rows.map(([p]) => { const st = pageStatus(p);
+      return `<tr${p.id === curId ? ' class="cur"' : ""}><td><a href="#/p/${esc(p.id)}">${esc(p.title || "제목 없음")}</a></td><td><small>${esc(pathOf(p).slice(base, -1).map(x => x.title || "제목 없음").join(" / "))}</small></td>
+        <td>${(p.labels || []).map(l => lblChip(l)).join("")}</td><td>${st ? `<span class="status ${esc(st.c)}">${esc(st.t)}</span>` : ""}</td>
+        <td><small>${esc((p.updatedBy && p.updatedBy.name) || "")} · ${p.updatedAt ? new Date(p.updatedAt).toLocaleDateString() : ""}</small></td><td>${p.version || ""}</td></tr>`; }).join("")}</tbody></table>`;
+}
 function lboxHTML(want){ const L = want.length ? want : allLabels().map(x => x[0]);
   if (!L.length) return `<div class="lb-hd">🏷 라벨 모아보기</div><small style="color:var(--muted)">아직 라벨이 붙은 페이지가 없어요. 페이지 제목 아래 ＋ 라벨로 붙여요</small>`;
   return `<div class="lb-hd">🏷 라벨 모아보기</div>` + L.map(l => { const ps = labelPages(l);
@@ -4159,7 +4179,7 @@ function openSlash(node, off, kind){
 }
 const SLASH = [["제목 1", "h1", "heading"], ["제목 2", "h2", "heading"], ["제목 3", "h3", "heading"], ["제목 4", "h4", "heading"], ["제목 5", "h5", "heading"], ["제목 6", "h6", "heading"],
   ["표", "table", "table 테이블"], ["이미지·영상", "image", "image media 그림 사진"], ["할 일", "check", "action task 체크"], ["결정", "decision", "decision"],
-  ["날짜", "date", "date"], ["상태", "status", "status lozenge 배지"], ["접기", "expand", "expand 펼치기 토글"], ["목차", "toc", "toc contents"], ["페이지 트리 (전체)", "ptree-all", "tree sitemap 트리 구조 전체 목록"], ["페이지 트리 (이 페이지 아래)", "ptree-sub", "tree children 트리 하위 구조"], ["라벨 모아보기", "lbox", "label tag 라벨 태그 분류 모아"],
+  ["날짜", "date", "date"], ["상태", "status", "status lozenge 배지"], ["접기", "expand", "expand 펼치기 토글"], ["목차", "toc", "toc contents"], ["페이지 트리 (전체)", "ptree-all", "tree sitemap 트리 구조 전체 목록"], ["페이지 트리 (이 페이지 아래)", "ptree-sub", "tree children 트리 하위 구조"], ["라벨 모아보기", "lbox", "label tag 라벨 태그 분류 모아"], ["페이지 표 (전체)", "ptable-all", "table list 표 목록 엑셀 시트 상태"], ["페이지 표 (이 페이지 아래)", "ptable-sub", "table list 표 목록 엑셀 시트 상태 하위"],
   ["2단 레이아웃", "layout2", "layout column 단 칼럼"], ["3단 레이아웃", "layout3", "layout column 단 칼럼"], ["페이지 불러오기", "include", "include excerpt 발췌"], ["옵션 패널", "opts", "options option inspector 옵션 설정창 파라미터"], ["나란히 놓기", "side", "side row 나란히 옆에 옆으로"], ["플로우차트", "flow", "flowchart chart diagram 순서도 흐름도 차트"], ["간트 차트", "gantt", "gantt schedule 일정 차트"], ["타임라인", "tline", "timeline montage notify state 타임라인 노티파이 스테이트 시퀀스 흐름 순서 카메라"], ["이모지", "emoji", "emoji"],
   ["정보 패널", "p-info", "panel info"], ["메모 패널", "p-note", "panel note"], ["주의 패널", "p-warn", "panel warning"], ["성공 패널", "p-ok", "panel success"], ["오류 패널", "p-err", "panel error"],
   ["코드 블록", "pre", "code"], ["인용", "quote", "quote"], ["구분선", "hr", "divider rule"], ["글머리 목록", "ul", "bullet list"], ["번호 목록", "ol", "numbered list"], ["페이지 링크", "plink", "link page"]];
@@ -4228,6 +4248,7 @@ function insertKind(k){
   else if (k === "ul" || k === "ol") listToggle(k);
   else if (k === "date") { const t = newChip(dateChip()); if (t) openDatePop(t, false); }
   else if (k === "status") { const sp = newChip(statusChip()); if (sp) openStatusPop(sp, true); }
+  else if (k === "ptable-all" || k === "ptable-sub") { const x = document.createElement("div"); x.className = "ptable"; x.setAttribute("data-scope", k === "ptable-sub" ? "sub" : "all"); insertBlock(x); prepEditor(ed); }
   else if (k === "lbox") { saveSel(); const ex = allLabels().map(x => x[0]).join(", ");
     askText("모아 볼 라벨 (쉼표로 구분 · 비우면 모든 라벨)", ex, v => { ed.focus(); restoreSel(); const x = document.createElement("div"); x.className = "lbox"; x.setAttribute("data-labels", cleanLabels(String(v || "").split(",")).join(",")); insertBlock(x); prepEditor(ed); }, "예: 몽타주, Task, 기본"); }
   else if (k === "ptree-all" || k === "ptree-sub") { const x = document.createElement("div"); x.className = "ptree"; x.setAttribute("data-scope", k === "ptree-sub" ? "sub" : "all"); insertBlock(x); prepEditor(ed); }
