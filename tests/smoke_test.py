@@ -1039,7 +1039,7 @@ with sync_playwright() as p:
     # 타임라인 편집 창: 막대 끌어 옮기기·다른 줄로 끌어 트랙 바꾸기 (편집 콜백 단위)
     out = pg.evaluate("""(() => { const d = { items: [{ id: 'x1', g: 'A', t: '1', n: 'a', s: 0, e: 1 }, { id: 'x2', g: 'B', t: '2', n: 'b', s: 1 }] }; let got = null;
       const v = document.createElement('div'); v.style.width = '900px'; document.body.appendChild(v);
-      mountTline(v, d, { st: {}, edit: { change: (id, p) => got = [id, p], item(){}, empty(){}, track(){}, group(){} } });
+      mountTline(v, d, { st: {}, edit: { change: (id, p) => got = [id, p], select(){}, item(){}, empty(){}, track(){}, group(){} } });
       const b = v.querySelector('[data-ti="x1"]'), r = b.getBoundingClientRect(), row2 = v.querySelector('.tl-row[data-tr="1"]').getBoundingClientRect();
       const P = (t, x, y) => (t === 'pointerdown' ? b : window).dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, button: 0 }));
       P('pointerdown', r.left + 30, r.top + 5); P('pointermove', r.left + 30 + 40, row2.top + 10); P('pointerup', r.left + 70, row2.top + 10); v.remove(); return got; })()""")

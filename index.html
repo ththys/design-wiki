@@ -531,6 +531,7 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .tl-pop .tp-btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap} .tl-pop .grow{flex:1}
 .tl-pop .tp-mi{text-align:left;border:0;background:none;padding:7px 8px;border-radius:5px;color:var(--ink);cursor:pointer;font-size:13px} .tl-pop .tp-mi:hover{background:var(--hover)}
 .tle-det>summary{cursor:pointer;color:var(--sub);font-size:12.5px;padding:4px 0;user-select:none} .tle-det .ge-tbl{max-height:40vh;margin-top:6px}
+.tl-inl{position:fixed;z-index:10001;font-size:12.5px;font-weight:600;padding:2px 6px;border:2px solid var(--brand);border-radius:5px;background:var(--panel);color:var(--ink);box-sizing:border-box}
 .tl-dt{position:fixed;z-index:9999;pointer-events:none;background:var(--ink);color:var(--bg);font-size:11px;padding:2px 6px;border-radius:4px;white-space:nowrap}
 .ge-body.tle{display:flex;flex-direction:column} .ge-tbl tr.sel td{background:var(--sel)}
 .tl-st{position:absolute;top:4px;bottom:4px;border-radius:5px;background:color-mix(in srgb,var(--tc,#8590a2) 30%,var(--panel));border:1px solid var(--tc,#8590a2);font-size:11.5px;overflow:hidden;cursor:pointer;transition:box-shadow .1s,opacity .1s}
@@ -2248,7 +2249,7 @@ function mountTline(el, data, opt){
   draw();
 }
 /* 타임라인 편집 창: 몽타주처럼 — 막대 끌기(다른 줄로 끌면 트랙 바꿈)·양끝 끌어 길이·막대 클릭 = 이름·색·시간 · 줄 빈 곳 클릭 = 넣기 메뉴 · 트랙/묶음 이름 클릭 = 메뉴
-   E = { change(id, patch), item(id, rect), empty(track, time, x, y), track(track, rect), group(name, rect) } — 데이터는 편집 창 쪽이 들고, 여기선 일어난 일만 알려 줌 */
+   E = { change(id, patch), select(id), item(id, rect) 두 번 클릭, empty(track, time, x, y), track(track, rect), group(name, rect) } — 데이터는 편집 창 쪽이 들고, 여기선 일어난 일만 알려 줌 */
 function wireTlineEdit(el, data, tracks, st, E, h){
   const r3 = v => Math.round(v * 1000) / 1000, snap = (v, ev) => { const q = h.snapQ(ev); return Math.max(0, r3(Math.round(v / q) * q)); };
   const rowAt = (x, y) => document.elementsFromPoint(x, y).find(n => n.classList && n.classList.contains("tl-row") && el.contains(n));
@@ -2274,9 +2275,10 @@ function wireTlineEdit(el, data, tracks, st, E, h){
       tip.textContent = (ne != null ? `${tfmt(ns)} ~ ${tfmt(ne)} (${tfmt(r3(ne - ns))})` : tfmt(ns)) + (trk ? ` → ${trk.name}` : "");
       tip.style.left = ev.clientX + 12 + "px"; tip.style.top = ev.clientY + 14 + "px"; };
     const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); tip.remove(); el.classList.remove("drag"); st.sel = i.id;
-      if (!moved) { el.querySelectorAll("[data-ti]").forEach(n => n.classList.toggle("sel", n.dataset.ti === i.id)); h.setT(i.s + 1e-4); E.item(i.id, b.getBoundingClientRect()); return; }
+      if (!moved) { el.querySelectorAll("[data-ti]").forEach(n => n.classList.toggle("sel", n.dataset.ti === i.id)); h.setT(i.s + 1e-4); E.select(i.id); return; }
       const patch = { s: ns }; if (ne != null) patch.e = ne; if (trk) { patch.g = trk.g || ""; patch.t = trk.name; } E.change(i.id, patch); };
     addEventListener("pointermove", mv); addEventListener("pointerup", up); }, true);
+  el.addEventListener("dblclick", e => { const b = e.target.closest("[data-ti]"); if (b && el.contains(b)) E.item(b.dataset.ti, b.getBoundingClientRect()); });
   el.addEventListener("click", e => {
     const tn = e.target.closest(".tl-tn"); if (tn && el.contains(tn)) { const tr = tracks[+tn.dataset.tr]; if (tr) E.track(tr, tn.getBoundingClientRect()); return; }
     const gh = e.target.closest(".tl-gh"); if (gh && el.contains(gh)) E.group(gh.dataset.g || "", gh.getBoundingClientRect()); });
@@ -2286,11 +2288,12 @@ function prepTlineBlock(x){
   const v = document.createElement("div"); x.appendChild(v); mountTline(v, parseTlineAttr(x.getAttribute("data-tline")));
   x.insertAdjacentHTML("afterbegin", `<div class="xbar" contenteditable="false"><button type="button" class="bdrag" data-bdrag title="끌어서 옮기기 (표 칸 안에도 넣을 수 있어요)">⠿ 옮기기</button><button type="button" class="btn sm primary fe-open" data-topen title="편집 (두 번 눌러도 돼요)">✎ 편집</button><button type="button" class="bdel" data-bdel title="이 블록 지우기 (골라서 Delete 키도 돼요)">🗑 지우기</button></div>`);
 }
+let tlClip = null; /* 타임라인 막대 복사본 (편집 창을 닫아도 남아서 다른 타임라인에도 붙여 넣기) */
 function openTlineEditor(block, isNew){
   let data = parseTlineAttr(block.getAttribute("data-tline")); let dirty = false;
   if (!data.items.length && !(data.tracks || []).length) data.tracks = [{ g: "", t: "트랙 1" }];
   modal(`<header class="fe-hd"><h2>타임라인 편집</h2><div class="fe-tools"><input id="tlTitle" placeholder="제목 (선택)" value="${esc(data.title)}" style="width:220px"></div><span class="grow"></span><button class="btn subtle" data-te="cancel">취소</button><button class="btn primary" data-te="ok">적용</button></header>
-    <div class="ge-body tle"><div class="fe-row"><button class="btn sm primary" data-te="trk">+ 트랙</button><button class="btn sm" data-te="dst" style="cursor:grab" title="끌어서 타임라인 줄에 놓기 · 그냥 누르면 트랙 고르기">+ 스테이트 ▾</button><button class="btn sm" data-te="dnt" style="cursor:grab" title="끌어서 타임라인 줄에 놓기 · 그냥 누르면 트랙 고르기">+ 노티파이 ◆ ▾</button><small class="fe-mut"><b>▾ 버튼</b>을 끌어서 줄에 놓기(그 자리에 생김) · 그냥 누르면 트랙 고르기 · <b>줄 빈 곳 클릭</b>도 넣기 · <b>막대·◆ 클릭</b> = 이름·색·시간 · <b>끌기</b> = 옮기기(다른 줄로 끌면 트랙 바꿈) · <b>양끝 끌기</b> = 길이 · <b>트랙·묶음 이름 클릭</b> = 이름·묶음·순서 · <b>Delete</b> = 고른 것 지우기 · Shift 끌기 = 0.01초 · 위 트랙일수록 우선</small></div>
+    <div class="ge-body tle"><div class="fe-row"><button class="btn sm primary" data-te="trk">+ 트랙</button><button class="btn sm" data-te="dst" style="cursor:grab" title="끌어서 타임라인 줄에 놓기 · 그냥 누르면 트랙 고르기">+ 스테이트 ▾</button><button class="btn sm" data-te="dnt" style="cursor:grab" title="끌어서 타임라인 줄에 놓기 · 그냥 누르면 트랙 고르기">+ 노티파이 ◆ ▾</button><small class="fe-mut"><b>▾ 버튼</b>을 끌어서 줄에 놓기(그 자리에 생김) · 그냥 누르면 트랙 고르기 · <b>줄 빈 곳 클릭</b>도 넣기 · <b>막대·◆ 클릭</b> = 고르기 · <b>두 번 클릭</b> = 이름·색·시간 · <b>F2·Enter</b> = 고른 막대 이름 바로 고치기 · <b>Ctrl+C / Ctrl+V</b> = 복사·붙여 넣기(고른 것 뒤에) · <b>Ctrl+D</b> = 바로 복제 · <b>끌기</b> = 옮기기(다른 줄로 끌면 트랙 바꿈) · <b>양끝 끌기</b> = 길이 · <b>트랙·묶음 이름 클릭</b> = 이름·묶음·순서 · <b>Delete</b> = 고른 것 지우기 · Shift 끌기 = 0.01초 · 위 트랙일수록 우선</small></div>
     <div class="ge-prev" id="tlPrev" tabindex="-1" style="outline:none"></div>
     <details class="tle-det"><summary>상세 표 — 세밀한 시간·빗금·설명</summary>
     <datalist id="tlGL"></datalist><datalist id="tlTL"></datalist>
@@ -2314,6 +2317,19 @@ function openTlineEditor(block, isNew){
   addEventListener("pointerdown", outside, true);
   /* Delete·Backspace = 고른 막대·◆ 지우기 — 포커스가 어디 있든 (글 칸에서 타이핑 중일 땐 빼고) */
   const delKey = e => { if (!m.isConnected) { removeEventListener("keydown", delKey, true); return; }
+    /* Ctrl+C / Ctrl+V: 고른 막대·◆ 복사 → 고른 것 바로 뒤(같은 트랙)에 붙여 넣기, 고른 게 없으면 재생선 위치 */
+    const kc = e.code || ("Key" + String(e.key || "").toUpperCase()), KO = { "ㅊ": "KeyC", "ㅍ": "KeyV", "ㅇ": "KeyD" }, code = KO[e.key] || kc;
+    if (!(e.ctrlKey || e.metaKey) && (e.key === "F2" || e.key === "Enter") && tst.sel && !e.isComposing && !(e.target && e.target.closest && e.target.closest("input,select,textarea,button")) && !m.querySelector(".fe-text")) { e.preventDefault(); e.stopPropagation(); inlineName(tst.sel); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (code === "KeyC" || code === "KeyV" || code === "KeyD") && !(e.target && e.target.closest && e.target.closest("input,select,textarea")) && !m.querySelector(".fe-text")) {
+      const cur = tst.sel && byIdT(tst.sel);
+      if (code === "KeyC") { if (!cur) return; e.preventDefault(); e.stopPropagation(); tlClip = JSON.parse(JSON.stringify(cur)); toast(`복사했어요: ${cur.n || (cur.e == null ? "노티파이" : "스테이트")} — Ctrl+V로 붙여 넣기`); return; }
+      const src = code === "KeyD" ? cur : tlClip; if (!src) return; e.preventDefault(); e.stopPropagation();
+      const it = JSON.parse(JSON.stringify(src)); it.id = fuid(); const len = it.e != null ? r3(it.e - it.s) : null;
+      if (cur) { if (cur.g) it.g = cur.g; else delete it.g; it.t = cur.t || cur.n; it.s = cur.e != null ? cur.e : r3(cur.s + .1); }
+      else it.s = r3(tst.t);
+      if (len != null) { const same = data.items.filter(x => x.e != null && ikey(x) === ikey(it)); let g = 0, hit; /* 같은 트랙에서 안 겹치는 첫 빈자리로 */
+        while (g++ < 200 && (hit = same.find(x => x.s < it.s + len - 1e-9 && x.e > it.s + 1e-9))) it.s = hit.e; it.e = r3(it.s + len); }
+      insertItem(it); prev.querySelectorAll("[data-ti]").forEach(n => n.classList.toggle("sel", n.dataset.ti === it.id)); markRow(it.id); prev.focus({ preventScroll: true }); return; }
     if ((e.key !== "Delete" && e.key !== "Backspace") || !tst.sel || e.isComposing) return; const t = e.target; if (t && t.closest && t.closest("input,select,textarea")) return; /* 뒤에 깔린 본문 편집기(#ed)에 포커스가 남아 있어도 여기서 지움 */
     if (m.querySelector(".fe-text")) return; const k = idxT(tst.sel); if (k < 0) return; e.preventDefault(); e.stopPropagation(); data.items.splice(k, 1); tst.sel = null; closePop(); redraw(); prev.focus({ preventScroll: true }); };
   addEventListener("keydown", delKey, true);
@@ -2331,6 +2347,14 @@ function openTlineEditor(block, isNew){
       if (f.p === "del") { const k = idxT(id); if (k >= 0) data.items.splice(k, 1); tst.sel = null; closePop(); redraw(); }
       if (f.p === "ok") { closePop(); prev.focus({ preventScroll: true }); } });
     const ni = p.querySelector('[data-p="n"]'); if (focusName) { ni.focus(); ni.select(); } };
+  /* 막대 위에서 바로 이름 고치기 (F2·Enter) */
+  const inlineName = id => { const i = byIdT(id), b = prev.querySelector(`[data-ti="${id}"]`); if (!i || !b) return; closePop();
+    const r = b.getBoundingClientRect(), inp = document.createElement("input"); inp.className = "tl-inl"; inp.value = i.n || ""; inp.placeholder = i.e == null ? "노티파이 이름" : "스테이트 이름";
+    inp.style.left = (i.e == null ? r.left + 8 : r.left) + "px"; inp.style.top = r.top + "px"; inp.style.width = Math.max(140, i.e == null ? 160 : r.width) + "px"; inp.style.height = Math.max(24, r.height) + "px";
+    document.body.appendChild(inp); inp.focus(); inp.select(); let done = false;
+    const fin = ok => { if (done) return; done = true; const v = inp.value.trim(); inp.remove(); if (ok && v !== (i.n || "")) { if (v) i.n = v; else delete i.n; redraw(); } prev.focus({ preventScroll: true }); };
+    inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); fin(true); } if (e.key === "Escape") { e.preventDefault(); fin(false); } });
+    inp.addEventListener("blur", () => fin(true)); };
   const addAt = (tr, t, nt) => { const it = { id: fuid(), t: tr.name, n: "", s: r3(t) }; if (tr.g) it.g = tr.g; if (!nt) it.e = r3(t + .5); insertItem(it);
     const b = prev.querySelector(`[data-ti="${it.id}"]`), r = b && b.getBoundingClientRect(); if (r) itemPop(it.id, r.left, r.bottom, true); };
   const renameTrack = (tr, g, nm) => { if (!nm || (g === tr.g && nm === tr.name)) return; fixTracks(); if (data.tracks.some(x => tkey(x.g, x.t) === tkey(g, nm))) { toast("같은 이름의 트랙이 이미 있어요"); return false; }
@@ -2354,10 +2378,11 @@ function openTlineEditor(block, isNew){
       data.items.forEach(i => { if ((i.g || "") === g) { if (v) i.g = v; else delete i.g; } }); data.tracks.forEach(x => { if ((x.g || "") === g) x.g = v; }); g = v; redraw(); });
     const ni = p.querySelector("input"); ni.focus(); ni.select(); };
   const edit = {
-    item: (id, r) => itemPop(id, r.left, r.bottom, false),
+    select: id => { closePop(); markRow(id); prev.focus({ preventScroll: true }); },
+    item: (id, r) => itemPop(id, r.left, r.bottom, true),
     empty: (tr, t, x, y) => { const p = openPop(x, y, `<div class="tp-h">${esc(tr.name)} · ${tfmt(t)}</div><button type="button" class="tp-mi" data-a="st">▬ 스테이트 넣기</button><button type="button" class="tp-mi" data-a="nt">◆ 노티파이 넣기</button>`);
       p.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a || !a.a) return; closePop(); addAt(tr, t, a.a === "nt"); }; },
-    track: (tr, r) => trackPop({ g: tr.g || "", name: tr.name }, r.left, r.bottom, false),
+    track: (tr, r) => trackPop({ g: tr.g || "", name: tr.name }, r.left, r.bottom, true),
     group: (g, r) => groupPop(g, r),
     change: (id, p) => { closePop(); const i = byIdT(id); if (!i) return; i.s = p.s; if (p.e != null) i.e = p.e;
       if ("t" in p) { if (p.g) i.g = p.g; else delete i.g; i.t = p.t; const k = idxT(id); data.items.splice(k, 1); let at = -1; data.items.forEach((x, j) => { if (ikey(x) === ikey(i)) at = j; }); data.items.splice(at >= 0 ? at + 1 : data.items.length, 0, i); }
