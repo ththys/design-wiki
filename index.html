@@ -2290,7 +2290,7 @@ function openTlineEditor(block, isNew){
   let data = parseTlineAttr(block.getAttribute("data-tline")); let dirty = false;
   if (!data.items.length && !(data.tracks || []).length) data.tracks = [{ g: "", t: "트랙 1" }];
   modal(`<header class="fe-hd"><h2>타임라인 편집</h2><div class="fe-tools"><input id="tlTitle" placeholder="제목 (선택)" value="${esc(data.title)}" style="width:220px"></div><span class="grow"></span><button class="btn subtle" data-te="cancel">취소</button><button class="btn primary" data-te="ok">적용</button></header>
-    <div class="ge-body tle"><div class="fe-row"><button class="btn sm primary" data-te="trk">+ 트랙</button><small class="fe-mut"><b>줄 빈 곳 클릭</b> = 스테이트·노티파이 넣기 · <b>막대·◆ 클릭</b> = 이름·색·시간 · <b>끌기</b> = 옮기기(다른 줄로 끌면 트랙 바꿈) · <b>양끝 끌기</b> = 길이 · <b>트랙·묶음 이름 클릭</b> = 이름·묶음·순서 · <b>Delete</b> = 고른 것 지우기 · Shift 끌기 = 0.01초 · 위 트랙일수록 우선</small></div>
+    <div class="ge-body tle"><div class="fe-row"><button class="btn sm primary" data-te="trk">+ 트랙</button><button class="btn sm" data-te="dst">+ 스테이트 ▾</button><button class="btn sm" data-te="dnt">+ 노티파이 ◆ ▾</button><small class="fe-mut"><b>▾ 버튼</b>에서 트랙 고르기(빨간 재생선 위치에 생김) · <b>줄 빈 곳 클릭</b>도 넣기 · <b>막대·◆ 클릭</b> = 이름·색·시간 · <b>끌기</b> = 옮기기(다른 줄로 끌면 트랙 바꿈) · <b>양끝 끌기</b> = 길이 · <b>트랙·묶음 이름 클릭</b> = 이름·묶음·순서 · <b>Delete</b> = 고른 것 지우기 · Shift 끌기 = 0.01초 · 위 트랙일수록 우선</small></div>
     <div class="ge-prev" id="tlPrev" tabindex="-1" style="outline:none"></div>
     <details class="tle-det"><summary>상세 표 — 세밀한 시간·빗금·설명</summary>
     <datalist id="tlGL"></datalist><datalist id="tlTL"></datalist>
@@ -2310,8 +2310,13 @@ function openTlineEditor(block, isNew){
     const W = pop.offsetWidth, H = pop.offsetHeight; pop.style.left = Math.max(8, Math.min(innerWidth - W - 8, x)) + "px"; pop.style.top = (y + H + 12 > innerHeight ? Math.max(8, y - H - 12) : y + 6) + "px";
     pop.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePop(); prev.focus({ preventScroll: true }); } if (e.key === "Enter" && !e.isComposing && e.target.matches("input")) { e.preventDefault(); e.target.blur(); closePop(); prev.focus({ preventScroll: true }); } });
     return pop; };
-  const outside = e => { if (!m.isConnected) { removeEventListener("pointerdown", outside, true); closePop(); return; } if (pop && !pop.contains(e.target) && !e.target.closest("#tlPrev .tl,[data-te=trk]")) closePop(); };
+  const outside = e => { if (!m.isConnected) { removeEventListener("pointerdown", outside, true); closePop(); return; } if (pop && !pop.contains(e.target) && !e.target.closest("#tlPrev .tl,[data-te=trk],[data-te=dst],[data-te=dnt]")) closePop(); };
   addEventListener("pointerdown", outside, true);
+  /* Delete·Backspace = 고른 막대·◆ 지우기 — 포커스가 어디 있든 (글 칸에서 타이핑 중일 땐 빼고) */
+  const delKey = e => { if (!m.isConnected) { removeEventListener("keydown", delKey, true); return; }
+    if ((e.key !== "Delete" && e.key !== "Backspace") || !tst.sel || e.isComposing) return; const t = e.target; if (t && t.closest && t.closest("input,select,textarea")) return; /* 뒤에 깔린 본문 편집기(#ed)에 포커스가 남아 있어도 여기서 지움 */
+    if (m.querySelector(".fe-text")) return; const k = idxT(tst.sel); if (k < 0) return; e.preventDefault(); e.stopPropagation(); data.items.splice(k, 1); tst.sel = null; closePop(); redraw(); prev.focus({ preventScroll: true }); };
+  addEventListener("keydown", delKey, true);
   const insertItem = it => { let at = -1; data.items.forEach((x, j) => { if (ikey(x) === ikey(it)) at = j; }); data.items.splice(at >= 0 ? at + 1 : data.items.length, 0, it); tst.sel = it.id; redraw(); };
   const colorOpts = c => FLOW_COLORS.map(([v, l]) => `<option value="${v}"${(c || "") === v ? " selected" : ""}>${l}</option>`).join("");
   const itemPop = (id, x, y, focusName) => { const i = byIdT(id); if (!i) return; const nt = i.e == null; markRow(id);
@@ -2386,9 +2391,14 @@ function openTlineEditor(block, isNew){
   m.querySelector('[data-te="trk"]').onclick = () => { fixTracks(); const L = data.tracks, last = L[L.length - 1]; let n = L.length + 1; while (L.some(x => x.t === "트랙 " + n)) n++;
     const tr = { g: last ? last.g : "", t: "트랙 " + n }; L.push(tr); redraw(); const tn = [...prev.querySelectorAll(".tl-tn")].pop(); const r = tn ? tn.getBoundingClientRect() : prev.getBoundingClientRect();
     trackPop({ g: tr.g, name: tr.t }, r.left, r.bottom, true); };
+  const addMenu = (btn, nt) => { const L = curTracks(), r = btn.getBoundingClientRect();
+    const p = openPop(r.left, r.bottom, `<div class="tp-h">${nt ? "◆ 노티파이" : "▬ 스테이트"} 넣을 트랙 <small>${tfmt(tst.t)}에</small></div>${L.map((t, k) => `<button type="button" class="tp-mi" data-k="${k}">${t.g ? `<small style="color:var(--muted)">${esc(t.g)} · </small>` : ""}${esc(t.name)}</button>`).join("")}<button type="button" class="tp-mi" data-k="new">＋ 새 트랙에</button>`);
+    p.onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; closePop();
+      if (b.dataset.k === "new") { fixTracks(); let n = data.tracks.length + 1; while (data.tracks.some(x => x.t === "트랙 " + n)) n++; const last = data.tracks[data.tracks.length - 1]; const tr = { g: last ? last.g : "", t: "트랙 " + n }; data.tracks.push(tr); addAt({ g: tr.g, name: tr.t }, tst.t, nt); return; }
+      const t = L[+b.dataset.k]; if (t) addAt(t, tst.t, nt); }; };
+  m.querySelector('[data-te="dst"]').onclick = e => addMenu(e.currentTarget, false); m.querySelector('[data-te="dnt"]').onclick = e => addMenu(e.currentTarget, true);
   m.querySelector('[data-te="add"]').onclick = () => addRow(false); m.querySelector('[data-te="addn"]').onclick = () => addRow(true);
   m.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (pop) { closePop(); return; } const t = m.querySelector(".fe-text"); if (t) t.remove(); else m.querySelector('[data-te="cancel"]').click(); }
-    if ((e.key === "Delete" || e.key === "Backspace") && tst.sel && !e.target.closest("input,select,textarea")) { const k = idxT(tst.sel); if (k >= 0) { e.preventDefault(); data.items.splice(k, 1); tst.sel = null; closePop(); redraw(); } }
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); m.querySelector('[data-te="ok"]').click(); } });
   rows(); preview();
 }
