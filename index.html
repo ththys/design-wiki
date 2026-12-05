@@ -972,7 +972,7 @@ function sanitize(html){
         if (cl.contains("toc")) { const e = doc.createElement("div"); e.className = "toc"; out.appendChild(e); return; }
         if (cl.contains("ptable")) { const e = doc.createElement("div"); e.className = "ptable"; e.setAttribute("data-scope", n.getAttribute("data-scope") === "sub" ? "sub" : "all"); const rt = n.getAttribute("data-root"); if (rt && /^[\w-]+$/.test(rt)) e.setAttribute("data-root", rt); out.appendChild(e); return; }
         if (cl.contains("lbox")) { const e = doc.createElement("div"); e.className = "lbox"; e.setAttribute("data-labels", cleanLabels(String(n.getAttribute("data-labels") || "").split(",")).join(",")); out.appendChild(e); return; }
-        if (cl.contains("ptree")) { const e = doc.createElement("div"); e.className = "ptree"; e.setAttribute("data-scope", n.getAttribute("data-scope") === "sub" ? "sub" : "all"); out.appendChild(e); return; }
+        if (cl.contains("ptree")) { const e = doc.createElement("div"); e.className = "ptree"; e.setAttribute("data-scope", n.getAttribute("data-scope") === "sub" ? "sub" : "all"); const rt = n.getAttribute("data-root"); if (rt && /^[\w-]+$/.test(rt)) e.setAttribute("data-root", rt); out.appendChild(e); return; }
         if (cl.contains("include")) { const pg = n.getAttribute("data-page"); if (pg && /^[\w-]+$/.test(pg)) { const e = doc.createElement("div"); e.className = "include"; e.setAttribute("data-page", pg); out.appendChild(e); } return; }
       }
       if (t === "DIV") {
@@ -1061,7 +1061,7 @@ function renderExtras(root, curId, depth){
   root.querySelectorAll("div.ptable").forEach(b => { const rt = b.getAttribute("data-root"); b.innerHTML = ptableHTML(rt && byId(rt) ? rt : b.getAttribute("data-scope") === "sub" ? curId : null, curId); const t = b.querySelector("table"); if (t) makeSortable(t);
     const q = b.querySelector("input"); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); b.querySelectorAll("tbody tr").forEach(r => r.hidden = !!v && !r.textContent.toLowerCase().includes(v)); }; });
   root.querySelectorAll("div.lbox").forEach(b => b.innerHTML = lboxHTML(cleanLabels(String(b.getAttribute("data-labels") || "").split(","))));
-  root.querySelectorAll("div.ptree").forEach(b => b.innerHTML = ptreeHTML(b.getAttribute("data-scope") === "sub" ? curId : null, curId));
+  root.querySelectorAll("div.ptree").forEach(b => { const rt = b.getAttribute("data-root"); b.innerHTML = ptreeHTML(rt && byId(rt) ? rt : b.getAttribute("data-scope") === "sub" ? curId : null, curId); });
   const hs = [...root.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter(h => !h.closest(".include") && h.textContent.trim());
   hs.forEach((h, i) => h.id = "h-" + i);
   const min = Math.min(...hs.map(h => +h.tagName[1]));
@@ -1076,7 +1076,7 @@ function ptreeHTML(rootId, curId){
     return `<ul>${ks.map(p => { cnt++; const sub = rec(p.id, d + 1), n = kids(p.id).length;
       return `<li><a href="#/p/${esc(p.id)}"${p.id === curId ? ' class="on"' : ""}>${esc(p.title || "제목 없음")}</a>${n ? `<span class="pt-n" title="하위 페이지 ${n}개">${n}</span>` : ""}${sub}</li>`; }).join("")}</ul>`; };
   const body = rec(rootId, 0);
-  return `<div class="pt-hd">📂 페이지 트리 — ${rootId ? "이 페이지 아래" : "전체"} (${cnt}개)</div>` + (body || `<small style="color:var(--muted)">${rootId ? "하위 페이지가 없어요" : "페이지가 없어요"}</small>`);
+  return `<div class="pt-hd">📂 페이지 트리 — ${rootId ? (rootId === curId ? "이 페이지 아래" : esc(byId(rootId).title || "제목 없음") + " 아래") : "전체"} (${cnt}개)</div>` + (body || `<small style="color:var(--muted)">${rootId ? "하위 페이지가 없어요" : "페이지가 없어요"}</small>`);
 }
 function wireExtras(root){
   root.addEventListener("click", e => {
@@ -1173,7 +1173,7 @@ function prepEditor(root){
   root.querySelectorAll("div.toc").forEach(x => x.textContent = "목차 — 보기 화면에서 이 페이지의 제목들이 여기에 나와요");
   root.querySelectorAll("div.ptable").forEach(x => x.textContent = "📋 페이지 표 (" + (x.getAttribute("data-root") && byId(x.getAttribute("data-root")) ? (byId(x.getAttribute("data-root")).title || "제목 없음") + " 아래" : x.getAttribute("data-scope") === "sub" ? "이 페이지 아래" : "전체") + ") — 보기 화면에서 시스템명·라벨·작업 상태 표가 나와요");
   root.querySelectorAll("div.lbox").forEach(x => { const L = cleanLabels(String(x.getAttribute("data-labels") || "").split(",")); x.textContent = "🏷 라벨 모아보기 (" + (L.length ? L.join(", ") : "모든 라벨") + ") — 보기 화면에서 라벨별 페이지 목록이 나와요"; });
-  root.querySelectorAll("div.ptree").forEach(x => x.textContent = "📂 페이지 트리 (" + (x.getAttribute("data-scope") === "sub" ? "이 페이지 아래" : "전체") + ") — 보기 화면에서 페이지 목록이 트리로 나와요");
+  root.querySelectorAll("div.ptree").forEach(x => x.textContent = "📂 페이지 트리 (" + (x.getAttribute("data-root") && byId(x.getAttribute("data-root")) ? (byId(x.getAttribute("data-root")).title || "제목 없음") + " 아래" : x.getAttribute("data-scope") === "sub" ? "이 페이지 아래" : "전체") + ") — 보기 화면에서 페이지 목록이 트리로 나와요");
   root.querySelectorAll("div.include").forEach(x => { const t = byId(x.dataset.page); x.textContent = "📄 페이지 불러오기: " + (t ? (t.title || "제목 없음") : "지워진 페이지") + " — 보기 화면에서 그 페이지 내용이 여기에 나와요"; });
 }
 function caretTo(node, off){ const r = document.createRange(); r.setStart(node, off); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
@@ -4191,7 +4191,7 @@ function openSlash(node, off, kind){
 }
 const SLASH = [["제목 1", "h1", "heading"], ["제목 2", "h2", "heading"], ["제목 3", "h3", "heading"], ["제목 4", "h4", "heading"], ["제목 5", "h5", "heading"], ["제목 6", "h6", "heading"],
   ["표", "table", "table 테이블"], ["이미지·영상", "image", "image media 그림 사진"], ["할 일", "check", "action task 체크"], ["결정", "decision", "decision"],
-  ["날짜", "date", "date"], ["상태", "status", "status lozenge 배지"], ["접기", "expand", "expand 펼치기 토글"], ["목차", "toc", "toc contents"], ["페이지 트리 (전체)", "ptree-all", "tree sitemap 트리 구조 전체 목록"], ["페이지 트리 (이 페이지 아래)", "ptree-sub", "tree children 트리 하위 구조"], ["라벨 모아보기", "lbox", "label tag 라벨 태그 분류 모아"], ["페이지 표 (전체)", "ptable-all", "table list 표 목록 엑셀 시트 상태"], ["페이지 표 (이 페이지 아래)", "ptable-sub", "table list 표 목록 엑셀 시트 상태 하위"],
+  ["날짜", "date", "date"], ["상태", "status", "status lozenge 배지"], ["접기", "expand", "expand 펼치기 토글"], ["목차", "toc", "toc contents"], ["페이지 트리 (전체)", "ptree-all", "tree sitemap 트리 구조 전체 목록"], ["페이지 트리 (이 페이지 아래)", "ptree-sub", "tree children 트리 하위 구조"], ["페이지 트리 (다른 페이지 아래)", "ptree-pick", "tree other 트리 다른 페이지 골라"], ["라벨 모아보기", "lbox", "label tag 라벨 태그 분류 모아"], ["페이지 표 (전체)", "ptable-all", "table list 표 목록 엑셀 시트 상태"], ["페이지 표 (이 페이지 아래)", "ptable-sub", "table list 표 목록 엑셀 시트 상태 하위"], ["페이지 표 (다른 페이지 아래)", "ptable-pick", "table list 표 목록 엑셀 다른 페이지 골라"],
   ["2단 레이아웃", "layout2", "layout column 단 칼럼"], ["3단 레이아웃", "layout3", "layout column 단 칼럼"], ["페이지 불러오기", "include", "include excerpt 발췌"], ["옵션 패널", "opts", "options option inspector 옵션 설정창 파라미터"], ["나란히 놓기", "side", "side row 나란히 옆에 옆으로"], ["플로우차트", "flow", "flowchart chart diagram 순서도 흐름도 차트"], ["간트 차트", "gantt", "gantt schedule 일정 차트"], ["타임라인", "tline", "timeline montage notify state 타임라인 노티파이 스테이트 시퀀스 흐름 순서 카메라"], ["이모지", "emoji", "emoji"],
   ["정보 패널", "p-info", "panel info"], ["메모 패널", "p-note", "panel note"], ["주의 패널", "p-warn", "panel warning"], ["성공 패널", "p-ok", "panel success"], ["오류 패널", "p-err", "panel error"],
   ["코드 블록", "pre", "code"], ["인용", "quote", "quote"], ["구분선", "hr", "divider rule"], ["글머리 목록", "ul", "bullet list"], ["번호 목록", "ol", "numbered list"], ["페이지 링크", "plink", "link page"]];
@@ -4216,7 +4216,7 @@ function updatePicker(){
   const q = pickQuery(); if (q === null || /\n/.test(q) || q.length > 60 || (st.kind !== "page" && /\s/.test(q))) { closePicker(); return; }
   if (st.kind === "page") { const sr = q.trim() ? searchPages(q) : null, r = (q.trim() ? (sr.length ? sr : pages.filter(p => koMatch(p.title, q))) : [...pages].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))).filter(p => !editing || p.id !== editing.id).slice(0, 8);
     st.items = r.map(p => ({ label: p.title || "제목 없음", sub: pathOf(p).slice(0, -1).map(x => x.title).join(" / ") || SPACE, id: p.id }));
-    box.innerHTML = `<div class="ph">${st.mode === "include" ? "불러올 페이지" : "페이지 링크"}${q ? ` · ‘${esc(q)}’` : ""}</div>` + (st.items.length ? st.items.map((it, i) => `<button type="button" data-k="${i}" class="${i === st.sel ? "on" : ""}">${esc(it.label)}<small>${esc(it.sub)}</small></button>`).join("") : `<div class="ph" style="font-weight:400">맞는 페이지가 없어요</div>`); }
+    box.innerHTML = `<div class="ph">${st.mode === "include" ? "불러올 페이지" : st.mode === "ptree" ? "트리로 볼 페이지 (그 아래를 보여 줘요)" : st.mode === "ptable" ? "표로 볼 페이지 (그 아래를 보여 줘요)" : "페이지 링크"}${q ? ` · ‘${esc(q)}’` : ""}</div>` + (st.items.length ? st.items.map((it, i) => `<button type="button" data-k="${i}" class="${i === st.sel ? "on" : ""}">${esc(it.label)}<small>${esc(it.sub)}</small></button>`).join("") : `<div class="ph" style="font-weight:400">맞는 페이지가 없어요</div>`); }
   else if (st.kind === "mention") { const ql = q.toLowerCase(); st.items = people().filter(p => koMatch(p.name, q) || p.email.startsWith(ql)).slice(0, 8).map(p => ({ label: p.name, sub: p.email, k: p }));
     if (!st.items.length && !imeOn && q.length > 1) { closePicker(); return; }
     box.innerHTML = `<div class="ph">멘션${q ? ` · ‘${esc(q)}’` : ""}</div>` + (st.items.length ? "" : noneHTML(q)) + st.items.map((it, i) => `<button type="button" data-k="${i}" class="${i === st.sel ? "on" : ""}">${esc(it.label)}<small>${esc(it.sub)}</small></button>`).join(""); }
@@ -4244,6 +4244,7 @@ function choosePick(i){
   const q = pickQuery() || "";
   if (st.kind === "page") {
     const s = getSelection(), r = document.createRange(); r.setStartBefore(st.anchor); r.setEnd(s.anchorNode, s.anchorOffset); r.deleteContents();
+    if (st.mode === "ptree" || st.mode === "ptable") { closePicker(); const x = document.createElement("div"); x.className = st.mode; x.setAttribute("data-scope", "all"); x.setAttribute("data-root", it.id); s.removeAllRanges(); s.addRange(r); saveSel(); insertBlock(x); prepEditor(ed); return; }
     if (st.mode === "include") { closePicker(); const x = document.createElement("div"); x.className = "include"; x.dataset.page = it.id; s.removeAllRanges(); s.addRange(r); saveSel(); insertBlock(x); prepEditor(ed); return; }
     const a = document.createElement("a"); a.className = "plink"; a.dataset.page = it.id; a.href = "#/p/" + it.id; a.textContent = it.label; a.setAttribute("data-t", it.label); r.insertNode(a);
     const sp = document.createTextNode(" "); a.after(sp); const r2 = document.createRange(); r2.setStartAfter(sp); r2.collapse(true); s.removeAllRanges(); s.addRange(r2);
@@ -4266,6 +4267,8 @@ function insertKind(k){
   else if (k === "ptree-all" || k === "ptree-sub") { const x = document.createElement("div"); x.className = "ptree"; x.setAttribute("data-scope", k === "ptree-sub" ? "sub" : "all"); insertBlock(x); prepEditor(ed); }
   else if (["expand", "layout2", "layout3", "toc", "decision"].includes(k)) { const [el, f] = mkBlock(k); insertBlock(el, f || undefined); if (k === "toc") prepEditor(ed); }
   else if (k === "include") openPicker("", "include");
+  else if (k === "ptree-pick") openPicker("", "ptree");
+  else if (k === "ptable-pick") openPicker("", "ptable");
   else if (k === "opts") { const sel = getSelection(); let rg = sel.rangeCount && !sel.isCollapsed && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
     if (!rg && tsel && tsel.tbl.isConnected) { rg = document.createRange(); rg.selectNode(tsel.tbl); const t = tsel.tbl; clearTsel(); const r = document.createRange(); r.setStartAfter(t); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); }
     const got = rg ? optsFromRange(rg) : null; if (rg) { const r = rg.cloneRange(); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); saveSel(); }
