@@ -1013,6 +1013,17 @@ with sync_playwright() as p:
     pg.click("#refLinks"); pg.wait_for_timeout(300); still = pg.locator("#refBox .rb-i a").count() == 1
     check("참조 시스템 🔗: 본문 링크 넣기·중복 안 넣음", one and still, f"{one},{still},{lid}")
 
+    # 글 모양 본문: 목록 칸 안 제목을 본문으로 되돌리기 + 겹친 제목 껍데기 풀기
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "글 모양"); pg.click("#ed")
+    out = pg.evaluate("""(() => { const ed = document.querySelector('#ed'); ed.innerHTML = '<ul><li><h3>가</h3></li><li><h3>나</h3></li></ul><p>끝</p>';
+      const r = document.createRange(); r.selectNodeContents(ed.querySelector('ul')); getSelection().removeAllRanges(); getSelection().addRange(r);
+      const b = document.querySelector('#blk'); b.value = 'p'; b.dispatchEvent(new Event('change')); const a = ed.innerHTML;
+      const mk = (t, ...c) => { const e = document.createElement(t); e.append(...c); return e; };
+      const box = mk('div', mk('h3', mk('p', mk('h2', mk('p', mk('ul', mk('li', '다'))))))); return [a, sanitize(box.innerHTML)]; })()""")
+    check("글 모양 본문: 목록 안 제목 풀기·겹친 제목 정리", out[0] == "<ul><li>가</li><li>나</li></ul><p>끝</p>" and out[1] == "<ul><li>다</li></ul>", str(out))
+    pg.click("#edCancel"); pg.wait_for_timeout(100)
+    if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

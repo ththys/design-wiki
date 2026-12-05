@@ -962,7 +962,7 @@ function sanitize(html){
       out.appendChild(e);
     });
   };
-  const out = doc.createElement("div"); walk(root, out); fixLists(out);
+  const out = doc.createElement("div"); walk(root, out); flatBadBlocks(out); fixLists(out);
   return out.innerHTML;
 }
 /* 글머리 두 개 겹침 막기: 자기 글 없이 바로 안쪽 목록만 든 칸(li > ul > li)은 앞 칸 밑으로 넣고, 앞 칸이 없으면 안쪽 목록을 한 단계 위로 */
@@ -1305,7 +1305,35 @@ function mkBlock(kind){
   else if (kind === "decision") { const ul = document.createElement("ul"); ul.className = "decision"; ul.innerHTML = "<li><br></li>"; return [ul, ul.firstChild]; }
   return [el, focus];
 }
-function setBlock(tag){ document.execCommand("formatBlock", false, "<" + tag + ">"); }
+/* P·제목 안에 다른 블록(목록·문단·제목…)이 들어간 잘못된 겹침 풀기 — 브라우저 formatBlock이 목록을 감싸 버려서 생기던 것 */
+const BLOCK_IN = "p,h1,h2,h3,h4,h5,h6,ul,ol,div,table,blockquote,hr,pre,figure";
+function flatBadBlocks(root){
+  const doc = root.ownerDocument; let g = 0, bad;
+  while (g++ < 500 && (bad = [...root.querySelectorAll("p,h1,h2,h3,h4,h5,h6")].find(b => b.querySelector(BLOCK_IN)))) {
+    const out = [], runs = new Set(); let run = null;
+    [...bad.childNodes].forEach(n => { if (n.nodeType === 1 && n.matches(BLOCK_IN)) { run = null; out.push(n); return; }
+      if (!run) { run = doc.createElement(bad.tagName); if (bad.className) run.className = bad.className; runs.add(run); out.push(run); } run.appendChild(n); });
+    bad.replaceWith(...out.filter(x => !runs.has(x) || x.textContent.replace(/[\s ​]/g, "") || x.querySelector("img,video,span,time,input"))); }
+  root.querySelectorAll("p,h1,h2,h3,h4,h5,h6").forEach(b => { if (!b.childNodes.length) b.remove(); }); /* 겹침이 풀리며 남은 완전히 빈 껍데기 (빈 줄은 <br>이 있어 안 지워짐) */
+}
+/* 글 모양(본문·제목 1~6): 고른 줄마다 직접 바꿈. 목록 칸 안이면 본문 = 제목 껍데기 풀기, 제목 = 칸 글을 제목으로 */
+function setBlock(tag){
+  if (!ed) { document.execCommand("formatBlock", false, "<" + tag + ">"); return; }
+  const s = getSelection(), r0 = s.rangeCount ? s.getRangeAt(0) : null, keep = r0 && [r0.startContainer, r0.startOffset, r0.endContainer, r0.endOffset];
+  flatBadBlocks(ed);
+  if (keep && keep[0].isConnected && keep[2].isConnected) { const r = document.createRange(); try { r.setStart(keep[0], keep[1]); r.setEnd(keep[2], keep[3]); s.removeAllRanges(); s.addRange(r); } catch {} }
+  const bs = blocksInSel(); if (!bs.length) { document.execCommand("formatBlock", false, "<" + tag + ">"); return; }
+  const T = tag.toUpperCase();
+  bs.forEach(b => { if (!b.isConnected) return;
+    if (b.tagName === "LI") { if (T === "P" || [...b.children].some(c => /^(P|H[1-6])$/.test(c.tagName))) return;
+      const h = document.createElement(tag), sub = [...b.childNodes].filter(n => n.nodeType === 1 && /^(UL|OL)$/.test(n.tagName));
+      [...b.childNodes].filter(n => !sub.includes(n)).forEach(n => h.appendChild(n)); b.prepend(h); return; }
+    if (b.parentElement && b.parentElement.tagName === "LI" && T === "P") { b.replaceWith(...b.childNodes); return; }
+    if (b.tagName === T) return;
+    const n = document.createElement(tag); [...b.attributes].forEach(a => n.setAttribute(a.name, a.value)); while (b.firstChild) n.appendChild(b.firstChild); b.replaceWith(n); });
+  if (keep && keep[0].isConnected && keep[2].isConnected) { const r = document.createRange(); try { r.setStart(keep[0], keep[1]); r.setEnd(keep[2], keep[3]); s.removeAllRanges(); s.addRange(r); } catch {} }
+  ed.dispatchEvent(new Event("input", { bubbles: true }));
+}
 function listToggle(kind){
   const b = nearBlock(), cmd = kind === "ol" ? "insertOrderedList" : "insertUnorderedList";
   if (b && b.matches("p:not(.xtitle),h1,h2,h3,h4,h5,h6") && !b.closest("li")) { const sl = getSelection(), kn = sl.anchorNode, ko = sl.anchorOffset;
@@ -3526,7 +3554,7 @@ function wireEditor(id, isNew){
       const ft = fsTargets()[0]; fsSel.value = ft ? (FS.find(c => ft.classList.contains(c)) || "") : ""; }
     ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"].forEach(c => { const x = bar.querySelector(`[data-cmd="${c}"]`); try { x.classList.toggle("on", document.queryCommandState(c)); } catch {} }); };
   bar.addEventListener("mousedown", e => { if (e.target.closest("button.t")) e.preventDefault(); });
-  blk.onchange = () => { restoreSel(); snapNow(); document.execCommand("formatBlock", false, "<" + blk.value + ">"); ed.focus(); };
+  blk.onchange = () => { restoreSel(); snapNow(); setBlock(blk.value); ed.focus(); };
   bar.addEventListener("click", e => {
     const b = e.target.closest("button.t"); if (!b) return; restoreSel(); if (!["more", "panel", "link", "plink", "image", "keys"].includes(b.dataset.act)) snapNow();
     if (b.dataset.cmd === "insertUnorderedList" || b.dataset.cmd === "insertOrderedList") { listToggle(b.dataset.cmd === "insertOrderedList" ? "ol" : "ul"); syncBar(); return; }
@@ -3835,7 +3863,7 @@ function choosePick(i){
 }
 function insertKind(k){
   const bar = $("#edbar");
-  if (/^h[1-6]$/.test(k)) document.execCommand("formatBlock", false, "<" + k + ">");
+  if (/^h[1-6]$/.test(k)) setBlock(k);
   else if (k === "ul" || k === "ol") listToggle(k);
   else if (k === "date") { const t = newChip(dateChip()); if (t) openDatePop(t, false); }
   else if (k === "status") { const sp = newChip(statusChip()); if (sp) openStatusPop(sp, true); }
