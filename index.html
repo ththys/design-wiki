@@ -3201,8 +3201,8 @@ function xBlockKeys(e){
 
 /* 📎 참조 시스템: 페이지마다 오른쪽 위에 참고할 페이지 링크 모음 (페이지 데이터 refs: [id]) */
 function refBoxHTML(p){
-  const list = (p.refs || []).map(byId).filter(Boolean);
-  return `<aside class="refbox${list.length ? "" : " rb-empty"}" id="refBox"><div class="rb-h"><span>참조 시스템</span><span class="rb-btns"><button type="button" class="rb-add" id="refLinks" title="본문에 링크된 페이지를 모두 넣기">🔗</button><button type="button" class="rb-add" id="refAdd" title="참조할 페이지 넣기">＋</button></span></div>
+  const list = (p.refs || []).map(byId).filter(Boolean).sort((a, b) => KO_SORT.compare(a.title || "", b.title || "")); /* 가나다순 */
+  return `<aside class="refbox${list.length ? "" : " rb-empty"}" id="refBox"><div class="rb-h"><span>참조 시스템</span><span class="rb-btns"><button type="button" class="rb-add" id="refLinks" title="본문 링크로 맞추기 — 본문에 새로 건 링크는 넣고, 본문에서 지운 링크는 뺌 (＋로 직접 넣은 건 그대로)">🔗</button><button type="button" class="rb-add" id="refAdd" title="참조할 페이지 넣기">＋</button></span></div>
     ${list.length ? list.map(x => `<div class="rb-i"><a href="#/p/${esc(x.id)}" title="${esc(pathOf(x).map(y => y.title).join(" / "))}">${esc(x.title || "제목 없음")}</a><button type="button" class="rb-x" data-rx="${esc(x.id)}" title="빼기">✕</button></div>`).join("") : `<div class="rb-e">＋를 눌러 참조할 페이지를 넣어요</div>`}</aside>`;
 }
 function placeRefBox(){ const b = $("#refBox"); if (!b) return; const c = b.parentElement, m = main(); b.classList.remove("rb-side", "rb-top");
@@ -3211,19 +3211,24 @@ addEventListener("resize", () => placeRefBox());
 function wireRefBox(id){
   const b = $("#refBox"); if (!b) return; placeRefBox();
   b.onclick = async e => {
-    const x = e.target.closest("[data-rx]"); if (x) { const p = byId(id); await saveRefs(id, (p.refs || []).filter(r => r !== x.dataset.rx)); return; }
-    if (e.target.closest("#refLinks")) { const p = byId(id); if (!p) return; const have = p.refs || [];
-      const add = linksOfPage(p).filter(r => r !== id && byId(r) && !have.includes(r));
-      if (!add.length) { toast(linksOfPage(p).length ? "본문 링크는 이미 다 들어 있어요" : "본문에 다른 페이지 링크가 없어요"); return; }
-      await saveRefs(id, [...have, ...add]); toast(`본문 링크 ${add.length}개를 넣었어요`); return; }
+    const x = e.target.closest("[data-rx]"); if (x) { const p = byId(id); await saveRefs(id, (p.refs || []).filter(r => r !== x.dataset.rx), (p.refsFromBody || []).filter(r => r !== x.dataset.rx)); return; }
+    if (e.target.closest("#refLinks")) { const r = await syncRefs(id); if (!r) return;
+      toast(r.add || r.del ? `본문 링크로 맞췄어요 — 넣음 ${r.add} · 뺌 ${r.del}` : (r.n ? "이미 본문 링크와 맞아요" : "본문에 다른 페이지 링크가 없어요")); return; }
     if (e.target.closest("#refAdd") || (b.classList.contains("rb-empty") && !e.target.closest("a"))) openRefPicker(id);
   };
 }
-async function saveRefs(id, list){
-  const p = byId(id); if (!p) return; const old = p.refs || []; p.refs = [...new Set(list)].slice(0, 30);
+/* refsFromBody = 🔗로 본문에서 넣은 것 (본문에서 링크를 지우면 다음 🔗 때 같이 빠짐). ＋로 직접 넣은 건 안 건드림 */
+async function saveRefs(id, list, fromBody){
+  const p = byId(id); if (!p) return; const old = p.refs || [], oldF = p.refsFromBody; p.refs = [...new Set(list)].slice(0, 30);
+  const patch = { refs: p.refs }; if (fromBody) { p.refsFromBody = [...new Set(fromBody)].filter(r => p.refs.includes(r)); patch.refsFromBody = p.refsFromBody; }
   const re = () => { const b = $("#refBox"); if (b && parseHash().id === id) { b.outerHTML = refBoxHTML(p); wireRefBox(id); } }; re();
-  try { await store.savePage(id, { refs: p.refs }); } catch (ex) { p.refs = old; re(); toast(errMsg(ex)); }
+  try { await store.savePage(id, patch); } catch (ex) { p.refs = old; p.refsFromBody = oldF; re(); toast(errMsg(ex)); }
 }
+async function syncRefs(id){ const p = byId(id); if (!p) return null; const have = p.refs || [], fb = p.refsFromBody || [];
+  const links = [...new Set(linksOfPage(p))].filter(r => r !== id && byId(r)), del = fb.filter(r => have.includes(r) && !links.includes(r));
+  const keep = have.filter(r => !del.includes(r)), add = links.filter(r => !keep.includes(r)), next = [...keep, ...add];
+  const nextF = links.filter(r => next.includes(r)), same = next.length === have.length && next.every(r => have.includes(r)) && nextF.length === fb.length && nextF.every(r => fb.includes(r));
+  if (!same) await saveRefs(id, next, nextF); return { add: add.length, del: del.length, n: links.length }; }
 function openRefPicker(id){
   const p = byId(id); modal(`<h2>참조 시스템에 넣기</h2><input id="rpQ" placeholder="페이지 제목으로 찾기" autocomplete="off" style="width:100%"><div id="rpL" class="rp-list"></div><div class="row" style="margin-top:10px"><span style="flex:1"></span><button class="btn subtle" data-close>닫기</button></div>`);
   const q = $("#rpQ"), L = $("#rpL"); let items = [];
