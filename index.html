@@ -262,9 +262,14 @@ body.col-rs-drag{user-select:none}
 .doc .toc .toc-hd{font-weight:600;font-size:12px;color:var(--muted);margin-bottom:4px}
 .doc .toc a{display:block;text-decoration:none;padding:1px 0}
 .doc .toc a:hover{text-decoration:underline}
+.doc .ptree{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:0 0 16px;font-size:14px}
+.doc .ptree .pt-hd{font-weight:600;font-size:12px;color:var(--muted);margin-bottom:6px}
+.doc .ptree ul{list-style:none;margin:0;padding:0 0 0 18px;border-left:1px dashed var(--line)} .doc .ptree>ul{padding-left:0;border-left:0}
+.doc .ptree li{margin:0;padding:1px 0} .doc .ptree li::before{content:none} .doc .ptree a{text-decoration:none} .doc .ptree a:hover{text-decoration:underline} .doc .ptree a.on{font-weight:700}
+.doc .ptree .pt-n{color:var(--muted);font-size:12px;margin-left:6px}
 .doc .include{border-left:3px solid var(--note-b);padding:2px 0 2px 14px;margin:0 0 14px}
 .doc .include .incl-hd{font-size:12px;color:var(--muted);margin-bottom:6px}
-.editor .toc,.editor .include{border:0;background:var(--hover);border-radius:4px;padding:10px 14px;color:var(--sub);font-size:13px;user-select:none;cursor:default}
+.editor .toc,.editor .ptree,.editor .include{border:0;background:var(--hover);border-radius:4px;padding:10px 14px;color:var(--sub);font-size:13px;user-select:none;cursor:default}
 .editor .status,.editor time.date{cursor:pointer}
 .chippop{position:fixed;z-index:45;background:var(--panel);border-radius:6px;box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:8px;width:250px}
 .chippop .sw{display:flex;gap:4px;flex-wrap:wrap}
@@ -920,6 +925,7 @@ function sanitize(html){
         if (cl.contains("tline")) { const e = doc.createElement("div"); e.className = "tline"; e.setAttribute("data-tline", JSON.stringify(parseTlineAttr(n.getAttribute("data-tline")))); out.appendChild(e); return; }
         if (cl.contains("gantt")) { const e = doc.createElement("div"); e.className = "gantt"; e.setAttribute("data-gantt", JSON.stringify(parseGanttAttr(n.getAttribute("data-gantt")))); out.appendChild(e); return; }
         if (cl.contains("toc")) { const e = doc.createElement("div"); e.className = "toc"; out.appendChild(e); return; }
+        if (cl.contains("ptree")) { const e = doc.createElement("div"); e.className = "ptree"; e.setAttribute("data-scope", n.getAttribute("data-scope") === "sub" ? "sub" : "all"); out.appendChild(e); return; }
         if (cl.contains("include")) { const pg = n.getAttribute("data-page"); if (pg && /^[\w-]+$/.test(pg)) { const e = doc.createElement("div"); e.className = "include"; e.setAttribute("data-page", pg); out.appendChild(e); } return; }
       }
       if (t === "DIV") {
@@ -1004,7 +1010,8 @@ function renderExtras(root, curId, depth){
   root.querySelectorAll("div.gantt:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountGantt(x, parseGanttAttr(x.getAttribute("data-gantt"))); });
   root.querySelectorAll("div.tline:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountTline(x, parseTlineAttr(x.getAttribute("data-tline"))); });
   root.querySelectorAll("table").forEach(makeSortable); markDue(root);
-  if (depth > 0) { root.querySelectorAll("div.toc").forEach(b => b.remove()); return; }
+  if (depth > 0) { root.querySelectorAll("div.toc,div.ptree").forEach(b => b.remove()); return; }
+  root.querySelectorAll("div.ptree").forEach(b => b.innerHTML = ptreeHTML(b.getAttribute("data-scope") === "sub" ? curId : null, curId));
   const hs = [...root.querySelectorAll("h1,h2,h3,h4,h5,h6")].filter(h => !h.closest(".include") && h.textContent.trim());
   hs.forEach((h, i) => h.id = "h-" + i);
   const min = Math.min(...hs.map(h => +h.tagName[1]));
@@ -1012,6 +1019,14 @@ function renderExtras(root, curId, depth){
     ? hs.map(h => `<a href="#" data-to="${h.id}" style="padding-left:${(+h.tagName[1] - min) * 14}px">${esc(h.textContent.trim())}</a>`).join("")
     : `<small style="color:var(--muted)">이 페이지에 제목이 없어요</small>`));
   fixLinks(root);
+}
+/* 📂 페이지 트리 블록: 전체(scope all) 또는 이 페이지 아래(scope sub)를 들여쓰기 목록으로 — 페이지가 늘거나 이름이 바뀌면 보기 때마다 새로 그림 */
+function ptreeHTML(rootId, curId){
+  let cnt = 0; const rec = (pid, d) => { const ks = kids(pid); if (!ks.length || d > 15) return "";
+    return `<ul>${ks.map(p => { cnt++; const sub = rec(p.id, d + 1), n = kids(p.id).length;
+      return `<li><a href="#/p/${esc(p.id)}"${p.id === curId ? ' class="on"' : ""}>${esc(p.title || "제목 없음")}</a>${n ? `<span class="pt-n" title="하위 페이지 ${n}개">${n}</span>` : ""}${sub}</li>`; }).join("")}</ul>`; };
+  const body = rec(rootId, 0);
+  return `<div class="pt-hd">📂 페이지 트리 — ${rootId ? "이 페이지 아래" : "전체"} (${cnt}개)</div>` + (body || `<small style="color:var(--muted)">${rootId ? "하위 페이지가 없어요" : "페이지가 없어요"}</small>`);
 }
 function wireExtras(root){
   root.addEventListener("click", e => {
@@ -1101,11 +1116,12 @@ function oneLine(html){
 
 function prepEditor(root){
   if (root === ed) root.querySelectorAll("td,th").forEach(c => { if (!c.childNodes.length) c.innerHTML = "<br>"; });
-  root.querySelectorAll("span.status,span.mention,span.ick,time.date,div.toc,div.include").forEach(x => x.contentEditable = "false"); markDue(root);
+  root.querySelectorAll("span.status,span.mention,span.ick,time.date,div.toc,div.ptree,div.include").forEach(x => x.contentEditable = "false"); markDue(root);
   root.querySelectorAll("div.flow").forEach(prepFlowBlock); root.querySelectorAll("div.gantt").forEach(prepGanttBlock); root.querySelectorAll("div.tline").forEach(prepTlineBlock); root.querySelectorAll("div.opts").forEach(prepOptsBlock);
   if (root === ed || (root && root.classList && root.classList.contains("rbox"))) wrapStrayMedia(root);
   root.querySelectorAll("span.ifig").forEach(x => x.contentEditable = "false");
   root.querySelectorAll("div.toc").forEach(x => x.textContent = "목차 — 보기 화면에서 이 페이지의 제목들이 여기에 나와요");
+  root.querySelectorAll("div.ptree").forEach(x => x.textContent = "📂 페이지 트리 (" + (x.getAttribute("data-scope") === "sub" ? "이 페이지 아래" : "전체") + ") — 보기 화면에서 페이지 목록이 트리로 나와요");
   root.querySelectorAll("div.include").forEach(x => { const t = byId(x.dataset.page); x.textContent = "📄 페이지 불러오기: " + (t ? (t.title || "제목 없음") : "지워진 페이지") + " — 보기 화면에서 그 페이지 내용이 여기에 나와요"; });
 }
 function caretTo(node, off){ const r = document.createRange(); r.setStart(node, off); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
@@ -2840,7 +2856,7 @@ function wireColResize(){
 function optsFromRange(rg){
   /* 고른 범위를 줄 목록으로 펴기: 목록이 아닌 줄 = 이름 후보, 목록 줄 = 속성 (목록 속 문단·div로 들어간 줄도 찾음) */
   const txt = el => (el.textContent || "").replace(/[​]/g, "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
-  const lines = [], SKIP = "div.opts,div.flow,div.gantt,div.tline,table,figure,pre,.toc,.include";
+  const lines = [], SKIP = "div.opts,div.flow,div.gantt,div.tline,table,figure,pre,.toc,.ptree,.include";
   const isBlockEl = x => x.nodeType === 1 && /^(P|H[1-6]|DIV|UL|OL|BLOCKQUOTE|TABLE|FIGURE|PRE)$/.test(x.tagName);
   const walk = (node, depth, pin) => { [...node.children].forEach(x => {
     if (x.matches(SKIP)) return;
@@ -3024,7 +3040,7 @@ document.addEventListener("mouseover", e => { const k = e.target.closest(".rcard
 function markQuotes(list){ /* 본문에서 인용된 글을 찾아 밑줄 (보기 화면만, 저장 안 됨) */
   const d = $("#pDoc"); if (!d) return; d.querySelectorAll("mark.cqm").forEach(m => m.replaceWith(...m.childNodes)); d.normalize();
   list.filter(c => c.quote && !c.parent).forEach(c => {
-    const nodes = [], walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) if (!n.parentElement.closest(".opts,.flow,.gantt,.tline,.toc")) nodes.push(n);
+    const nodes = [], walker = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); let n; while ((n = walker.nextNode())) if (!n.parentElement.closest(".opts,.flow,.gantt,.tline,.toc,.ptree")) nodes.push(n);
     let flat = "", map = []; nodes.forEach((tn, k) => { for (let o = 0; o < tn.data.length; o++) if (!/\s/.test(tn.data[o])) { flat += tn.data[o]; map.push([k, o]); } });
     const q = c.quote.replace(/\s+/g, ""), at = q ? flat.indexOf(q) : -1; if (at < 0) return;
     const [sk, so] = map[at], [ek, eo] = map[at + q.length - 1];
@@ -3571,7 +3587,7 @@ function wireEditor(id, isNew){
     else if (a === "hlm") { saveSel(); showMenu([{ head: "형광펜 색" }, ...HL.map(([k, l]) => ({ label: l, run: () => { hlLast = k; try { localStorage.setItem("wiki-hl", k); } catch {} paintHlBtn(); restoreSel(); snapNow(); toggleMark(k); ed.focus(); } })), "-", { label: "형광펜 지우기", run: () => { restoreSel(); snapNow(); toggleMark(null); ed.focus(); } }], btn); }
     else if (a === "keys") showKeys();
     else if (a === "more") { const rect = btn;
-      showMenu([{ head: "더 넣기 (/ 메뉴에도 있어요)" }, ...[["접기", "expand"], ["상태", "status"], ["날짜", "date"], ["결정", "decision"], ["목차", "toc"], ["2단 레이아웃", "layout2"], ["3단 레이아웃", "layout3"], ["페이지 불러오기", "include"], ["플로우차트", "flow"], ["간트 차트", "gantt"], ["타임라인", "tline"], ["옵션 패널", "opts"], ["나란히 놓기", "side"], ["이모지", "emoji"]]
+      showMenu([{ head: "더 넣기 (/ 메뉴에도 있어요)" }, ...[["접기", "expand"], ["상태", "status"], ["날짜", "date"], ["결정", "decision"], ["목차", "toc"], ["페이지 트리", "ptree-all"], ["2단 레이아웃", "layout2"], ["3단 레이아웃", "layout3"], ["페이지 불러오기", "include"], ["플로우차트", "flow"], ["간트 차트", "gantt"], ["타임라인", "tline"], ["옵션 패널", "opts"], ["나란히 놓기", "side"], ["이모지", "emoji"]]
         .map(([l, k]) => ({ label: l, run: () => { restoreSel(); insertKind(k); } }))], rect); }
     else if (a === "check") { const ul = document.createElement("ul"); ul.className = "check"; ul.innerHTML = "<li><br></li>"; insertBlock(ul, ul.firstChild); }
     else if (a === "quote") document.execCommand("formatBlock", false, "<blockquote>");
@@ -3802,7 +3818,7 @@ function openSlash(node, off, kind){
 }
 const SLASH = [["제목 1", "h1", "heading"], ["제목 2", "h2", "heading"], ["제목 3", "h3", "heading"], ["제목 4", "h4", "heading"], ["제목 5", "h5", "heading"], ["제목 6", "h6", "heading"],
   ["표", "table", "table 테이블"], ["이미지·영상", "image", "image media 그림 사진"], ["할 일", "check", "action task 체크"], ["결정", "decision", "decision"],
-  ["날짜", "date", "date"], ["상태", "status", "status lozenge 배지"], ["접기", "expand", "expand 펼치기 토글"], ["목차", "toc", "toc contents"],
+  ["날짜", "date", "date"], ["상태", "status", "status lozenge 배지"], ["접기", "expand", "expand 펼치기 토글"], ["목차", "toc", "toc contents"], ["페이지 트리 (전체)", "ptree-all", "tree sitemap 트리 구조 전체 목록"], ["페이지 트리 (이 페이지 아래)", "ptree-sub", "tree children 트리 하위 구조"],
   ["2단 레이아웃", "layout2", "layout column 단 칼럼"], ["3단 레이아웃", "layout3", "layout column 단 칼럼"], ["페이지 불러오기", "include", "include excerpt 발췌"], ["옵션 패널", "opts", "options option inspector 옵션 설정창 파라미터"], ["나란히 놓기", "side", "side row 나란히 옆에 옆으로"], ["플로우차트", "flow", "flowchart chart diagram 순서도 흐름도 차트"], ["간트 차트", "gantt", "gantt schedule 일정 차트"], ["타임라인", "tline", "timeline montage notify state 타임라인 노티파이 스테이트 시퀀스 흐름 순서 카메라"], ["이모지", "emoji", "emoji"],
   ["정보 패널", "p-info", "panel info"], ["메모 패널", "p-note", "panel note"], ["주의 패널", "p-warn", "panel warning"], ["성공 패널", "p-ok", "panel success"], ["오류 패널", "p-err", "panel error"],
   ["코드 블록", "pre", "code"], ["인용", "quote", "quote"], ["구분선", "hr", "divider rule"], ["글머리 목록", "ul", "bullet list"], ["번호 목록", "ol", "numbered list"], ["페이지 링크", "plink", "link page"]];
@@ -3871,6 +3887,7 @@ function insertKind(k){
   else if (k === "ul" || k === "ol") listToggle(k);
   else if (k === "date") { const t = newChip(dateChip()); if (t) openDatePop(t, false); }
   else if (k === "status") { const sp = newChip(statusChip()); if (sp) openStatusPop(sp, true); }
+  else if (k === "ptree-all" || k === "ptree-sub") { const x = document.createElement("div"); x.className = "ptree"; x.setAttribute("data-scope", k === "ptree-sub" ? "sub" : "all"); insertBlock(x); prepEditor(ed); }
   else if (["expand", "layout2", "layout3", "toc", "decision"].includes(k)) { const [el, f] = mkBlock(k); insertBlock(el, f || undefined); if (k === "toc") prepEditor(ed); }
   else if (k === "include") openPicker("", "include");
   else if (k === "opts") { const sel = getSelection(); let rg = sel.rangeCount && !sel.isCollapsed && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;

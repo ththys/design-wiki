@@ -1030,6 +1030,12 @@ with sync_playwright() as p:
       fixLinks(d); return [t.title || '제목 없음', ...[...d.querySelectorAll('a')].map(a => a.textContent)]; })()""")
     check("페이지 링크 글: 이름 바뀌면 따라감·고친 글은 유지", out[1] == out[0] and out[2] == out[0] and out[3] == "고친 글", str(out))
 
+    # 페이지 트리 블록: 전체·이 페이지 아래, 저장 때 범위 유지
+    out = pg.evaluate("""(() => { const t = pages.find(p => kids(p.id).length) || pages[0]; const all = ptreeHTML(null, null), sub = ptreeHTML(t.id, t.id);
+      const sv = sanitize('<div class="ptree" data-scope="sub">x</div><div class="ptree" data-scope="evil">y</div>');
+      return [all.includes('전체'), all.includes(pages[0].title || '제목 없음'), sub.includes('이 페이지 아래'), sv]; })()""")
+    check("페이지 트리 블록: 전체·하위 그리기, 저장 정리", out[0] and out[1] and out[2] and out[3] == '<div class="ptree" data-scope="sub"></div><div class="ptree" data-scope="all"></div>', str(out))
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
