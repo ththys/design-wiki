@@ -1039,10 +1039,12 @@ with sync_playwright() as p:
     # 타임라인 편집 창: 막대 끌어 옮기기·다른 줄로 끌어 트랙 바꾸기 (편집 콜백 단위)
     out = pg.evaluate("""(() => { const d = { items: [{ id: 'x1', g: 'A', t: '1', n: 'a', s: 0, e: 1 }, { id: 'x2', g: 'B', t: '2', n: 'b', s: 1 }] }; let got = null;
       const v = document.createElement('div'); v.style.width = '900px'; document.body.appendChild(v);
-      mountTline(v, d, { st: {}, edit: { change: (id, p) => got = [id, p], select(){}, add(){}, focus(){}, rename(){} } });
+      mountTline(v, d, { st: {}, edit: { change: (id, p) => got = [id, p], item(){}, empty(){}, track(){}, group(){} } });
       const b = v.querySelector('[data-ti="x1"]'), r = b.getBoundingClientRect(), row2 = v.querySelector('.tl-row[data-tr="1"]').getBoundingClientRect();
       const P = (t, x, y) => (t === 'pointerdown' ? b : window).dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, button: 0 }));
       P('pointerdown', r.left + 30, r.top + 5); P('pointermove', r.left + 30 + 40, row2.top + 10); P('pointerup', r.left + 70, row2.top + 10); v.remove(); return got; })()""")
+    out2 = pg.evaluate("""(() => { const d = cleanTline({ tracks: [{ g: '', t: '빈 트랙' }, { g: '', t: '빈 트랙' }], items: [{ id: 'y1', t: 'A', n: 'a', s: 0, e: 1 }] }); return [d.tracks.length, tlineTracks(d).tracks.map(t => t.name).join(',')]; })()""")
+    check("타임라인: 빈 트랙 저장·순서", out2[0] == 1 and out2[1] == "빈 트랙,A", str(out2))
     check("타임라인 편집: 끌어서 옮기기·트랙 바꾸기", bool(out) and out[0] == "x1" and out[1]["s"] > 0 and out[1].get("t") == "2", str(out))
 
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))

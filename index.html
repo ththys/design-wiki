@@ -524,9 +524,15 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .tl-st .tl-hl,.tl-st .tl-hr{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize!important;z-index:2} .tl-st .tl-hl{left:0} .tl-st .tl-hr{right:0} .tl-st .tl-hl:hover,.tl-st .tl-hr:hover{background:rgba(255,255,255,.35)}
 .tl-st.sel{outline:2px solid var(--brand);outline-offset:1px} .tl-nt.sel i{outline:2px solid var(--brand);outline-offset:2px}
 .tl-row.drop{background:color-mix(in srgb,var(--brand) 14%,transparent)}
-.tl.ed .tl-tn{cursor:text} .tl-tn input{width:100%;height:22px;font-size:12px;padding:1px 4px}
+.tl.ed .tl-row{cursor:cell} .tl.ed .tl-tn,.tl.ed .tl-gh{cursor:pointer} .tl.ed .tl-tn:hover,.tl.ed .tl-gh:hover{background:var(--sel)}
+.tl-pop{position:fixed;z-index:10000;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:10px;width:250px;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.tl-pop label{display:flex;flex-direction:column;gap:3px;color:var(--sub);font-size:11.5px} .tl-pop input,.tl-pop select{height:28px;font-size:12.5px;padding:2px 6px;width:100%;box-sizing:border-box}
+.tl-pop .tp-h{font-weight:700;color:var(--ink);font-size:12.5px} .tl-pop .tp-h small{font-weight:400;color:var(--muted);margin-left:4px} .tl-pop .tp-2{display:flex;gap:6px} .tl-pop .tp-2 label{flex:1;min-width:0}
+.tl-pop .tp-btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap} .tl-pop .grow{flex:1}
+.tl-pop .tp-mi{text-align:left;border:0;background:none;padding:7px 8px;border-radius:5px;color:var(--ink);cursor:pointer;font-size:13px} .tl-pop .tp-mi:hover{background:var(--hover)}
+.tle-det>summary{cursor:pointer;color:var(--sub);font-size:12.5px;padding:4px 0;user-select:none} .tle-det .ge-tbl{max-height:40vh;margin-top:6px}
 .tl-dt{position:fixed;z-index:9999;pointer-events:none;background:var(--ink);color:var(--bg);font-size:11px;padding:2px 6px;border-radius:4px;white-space:nowrap}
-.ge-body.tle{display:flex;flex-direction:column} .ge-body.tle .ge-tbl{max-height:none;flex:1;min-height:120px} .ge-tbl tr.sel td{background:var(--sel)}
+.ge-body.tle{display:flex;flex-direction:column} .ge-tbl tr.sel td{background:var(--sel)}
 .tl-st{position:absolute;top:4px;bottom:4px;border-radius:5px;background:color-mix(in srgb,var(--tc,#8590a2) 30%,var(--panel));border:1px solid var(--tc,#8590a2);font-size:11.5px;overflow:hidden;cursor:pointer;transition:box-shadow .1s,opacity .1s}
 .tl-hb{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--tc,#8590a2) 70%,transparent) 0 3px,transparent 3px 7px);pointer-events:none}
 .tl-st.win .tl-hb{background:repeating-linear-gradient(135deg,rgba(255,255,255,.45) 0 3px,transparent 3px 7px)}
@@ -2168,14 +2174,19 @@ function cleanTline(d){
     if (it.e != null) { const len = it.e - it.s, bi = tnum(x.bi), bo = tnum(x.bo); if (bi) it.bi = Math.min(bi, len); if (bo) it.bo = Math.min(bo, len); }
     if (FLOW_COLORS.some(c => c[0] && c[0] === x.c)) it.c = x.c; if (x.note) it.note = fstr(x.note, 2000);
     if ((it.n || it.t) && it.s != null) o.items.push(it); });
+  if (Array.isArray(d.tracks)) { const seen = new Set(); /* 빈 트랙도 남기기 + 트랙 순서 (편집 창의 + 트랙·위로/아래로) */
+    const tr = d.tracks.slice(0, 100).map(x => x && { g: fstr(x.g, 40), t: fstr(x.t, 40) }).filter(x => { if (!x || !x.t) return false; const k = x.g + "\u0001" + x.t; if (seen.has(k)) return false; seen.add(k); return true; });
+    if (tr.length) o.tracks = tr; }
   return o;
 }
 const parseTlineAttr = s => { try { return cleanTline(JSON.parse(s || "{}")); } catch { return cleanTline({}); } };
 const tlineText = d => [d.title, ...d.items.flatMap(i => [i.g, i.t, i.n, i.note])].filter(Boolean).join(" ");
 const tfmt = v => (Math.round(v * 100) / 100).toFixed(2).replace(/0$/, "") + "s";
 function tlineTracks(d){ const groups = [], gmap = {};
-  d.items.filter(i => i.s != null).forEach(i => { const gk = i.g || "", tk = i.t || i.n || "?"; let g = gmap[gk]; if (!g) { g = gmap[gk] = { name: gk, tracks: [], tmap: {} }; groups.push(g); }
-    let tr = g.tmap[tk]; if (!tr) { tr = g.tmap[tk] = { name: tk, g: gk, items: [] }; g.tracks.push(tr); } tr.items.push(i); });
+  const ens = (gk, tk) => { let g = gmap[gk]; if (!g) { g = gmap[gk] = { name: gk, tracks: [], tmap: {} }; groups.push(g); }
+    let tr = g.tmap[tk]; if (!tr) { tr = g.tmap[tk] = { name: tk, g: gk, items: [] }; g.tracks.push(tr); } return tr; };
+  (d.tracks || []).forEach(x => ens(x.g || "", x.t));
+  d.items.filter(i => i.s != null).forEach(i => ens(i.g || "", i.t || i.n || "?").items.push(i));
   const tracks = groups.flatMap(g => g.tracks); tracks.forEach((t, k) => t.rank = k); return { groups, tracks }; }
 function mountTline(el, data, opt){
   opt = opt || {}; el.classList.add("tl");
@@ -2190,8 +2201,8 @@ function mountTline(el, data, opt){
     const steps = [.05, .1, .25, .5, 1, 2, 5, 10, 30, 60], step = steps.find(x => x * pps >= 56) || 60;
     let ticks = ""; for (let v = 0; v <= maxT + 1e-9; v = Math.round((v + step) * 1000) / 1000) ticks += `<div class="tl-tk" style="left:${v * pps}px">${tfmt(v)}</div>`;
     let y = 0, left = "", rows = "";
-    groups.forEach(g => { if (g.name) { left += `<div class="tl-gh" style="height:${GH}px">${esc(g.name)}</div>`; rows += `<div class="tl-grow" style="top:${y}px;height:${GH}px"></div>`; y += GH; }
-      g.tracks.forEach(tr => { left += `<div class="tl-tn" data-tr="${tr.rank}" style="height:${RH}px" title="${E ? "두 번 눌러 트랙 이름 바꾸기 · " : ""}위에 있을수록 우선"><span class="tl-rk">${tr.rank + 1}</span><span>${esc(tr.name)}</span></div>`;
+    groups.forEach(g => { if (g.name) { left += `<div class="tl-gh" data-g="${esc(g.name)}" style="height:${GH}px"${E ? ' title="눌러서 묶음 이름 바꾸기"' : ""}>${esc(g.name)}</div>`; rows += `<div class="tl-grow" style="top:${y}px;height:${GH}px"></div>`; y += GH; }
+      g.tracks.forEach(tr => { left += `<div class="tl-tn" data-tr="${tr.rank}" style="height:${RH}px" title="${E ? "눌러서 이름·묶음·순서 · " : ""}위에 있을수록 우선"><span class="tl-rk">${tr.rank + 1}</span><span>${esc(tr.name)}</span></div>`;
         rows += `<div class="tl-row" data-tr="${tr.rank}" style="top:${y}px;height:${RH}px">${tr.items.map(i => { const tip = esc(`${i.n || tr.name} · ${tfmt(i.s)}${i.e != null ? " ~ " + tfmt(i.e) : " (노티파이)"}${i.bi ? ` · 앞 빗금 ${tfmt(i.bi)}` : ""}${i.bo ? ` · 뒤 빗금 ${tfmt(i.bo)}` : ""}${i.note ? "\n" + i.note : ""}`);
           const hat = (i.bi ? `<b class="tl-hb" style="left:0;width:${i.bi * pps}px"></b>` : "") + (i.bo ? `<b class="tl-hb" style="right:0;width:${i.bo * pps}px"></b>` : "");
           const sl = E && st.sel === i.id ? " sel" : "";
@@ -2236,13 +2247,18 @@ function mountTline(el, data, opt){
     const mv = ev => at(ev), up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); }; addEventListener("pointermove", mv); addEventListener("pointerup", up); });
   draw();
 }
-/* 타임라인 편집 창: 몽타주처럼 막대 끌어 옮기기(다른 줄로 끌면 트랙 바꿈)·양끝 끌어 길이·빈 곳 두 번 눌러 추가·트랙 이름 두 번 눌러 바꾸기
-   E = { change(id, patch), select(id), add(item), focus(id), rename(g, old, nw) } — 데이터는 편집 창 쪽이 들고, 여기선 바꾼 값만 알려 줌 */
+/* 타임라인 편집 창: 몽타주처럼 — 막대 끌기(다른 줄로 끌면 트랙 바꿈)·양끝 끌어 길이·막대 클릭 = 이름·색·시간 · 줄 빈 곳 클릭 = 넣기 메뉴 · 트랙/묶음 이름 클릭 = 메뉴
+   E = { change(id, patch), item(id, rect), empty(track, time, x, y), track(track, rect), group(name, rect) } — 데이터는 편집 창 쪽이 들고, 여기선 일어난 일만 알려 줌 */
 function wireTlineEdit(el, data, tracks, st, E, h){
   const r3 = v => Math.round(v * 1000) / 1000, snap = (v, ev) => { const q = h.snapQ(ev); return Math.max(0, r3(Math.round(v / q) * q)); };
   const rowAt = (x, y) => document.elementsFromPoint(x, y).find(n => n.classList && n.classList.contains("tl-row") && el.contains(n));
   el.addEventListener("pointerdown", e => {
-    const b = e.target.closest("[data-ti]"); if (!b || e.button || !el.contains(b)) return; e.preventDefault(); e.stopPropagation(); h.stop();
+    if (e.button) return; const b = e.target.closest("[data-ti]");
+    if (!b) { const row = e.target.closest(".tl-row"); if (!row || !el.contains(row)) return; e.preventDefault(); e.stopPropagation(); h.stop();
+      const x = e.clientX, y = e.clientY, up = ev => { removeEventListener("pointerup", up); if (Math.abs(ev.clientX - x) > 4 || Math.abs(ev.clientY - y) > 4) return;
+        const tr = tracks[+row.dataset.tr]; if (tr) E.empty(tr, snap((x - row.getBoundingClientRect().left) / st.pps, ev), x, y); };
+      addEventListener("pointerup", up); return; }
+    if (!el.contains(b)) return; e.preventDefault(); e.stopPropagation(); h.stop();
     const i = data.items.find(x => x.id === b.dataset.ti); if (!i) return;
     const mode = e.target.closest(".tl-hl") ? "l" : e.target.closest(".tl-hr") ? "r" : "m", x0 = e.clientX, s0 = i.s, e0 = i.e, pps = st.pps;
     let moved = false, ns = s0, ne = e0, trk = null; const tip = document.createElement("div"); tip.className = "tl-dt";
@@ -2257,20 +2273,13 @@ function wireTlineEdit(el, data, tracks, st, E, h){
       if (mode === "m") { const row = rowAt(ev.clientX, ev.clientY), t = row && tracks[+row.dataset.tr]; if (t && !t.items.includes(i)) { trk = t; row.classList.add("drop"); } }
       tip.textContent = (ne != null ? `${tfmt(ns)} ~ ${tfmt(ne)} (${tfmt(r3(ne - ns))})` : tfmt(ns)) + (trk ? ` → ${trk.name}` : "");
       tip.style.left = ev.clientX + 12 + "px"; tip.style.top = ev.clientY + 14 + "px"; };
-    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); tip.remove(); el.classList.remove("drag");
-      st.sel = i.id;
-      if (!moved) { el.querySelectorAll("[data-ti]").forEach(n => n.classList.toggle("sel", n.dataset.ti === i.id)); E.select(i.id); h.setT(i.s + 1e-4); return; }
+    const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); tip.remove(); el.classList.remove("drag"); st.sel = i.id;
+      if (!moved) { el.querySelectorAll("[data-ti]").forEach(n => n.classList.toggle("sel", n.dataset.ti === i.id)); h.setT(i.s + 1e-4); E.item(i.id, b.getBoundingClientRect()); return; }
       const patch = { s: ns }; if (ne != null) patch.e = ne; if (trk) { patch.g = trk.g || ""; patch.t = trk.name; } E.change(i.id, patch); };
     addEventListener("pointermove", mv); addEventListener("pointerup", up); }, true);
-  el.addEventListener("dblclick", e => {
-    const b = e.target.closest("[data-ti]"); if (b) { E.focus(b.dataset.ti); return; }
-    const tn = e.target.closest(".tl-tn"); if (tn) { const tr = tracks[+tn.dataset.tr]; if (!tr) return; const sp = tn.lastElementChild, inp = document.createElement("input"); inp.value = tr.name; sp.replaceWith(inp); inp.focus(); inp.select();
-      let done = false; const fin = ok => { if (done) return; done = true; const v = inp.value.trim(); if (ok && v && v !== tr.name) E.rename(tr.g, tr.name, v); else inp.replaceWith(sp); };
-      inp.addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); fin(true); } if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); fin(false); } });
-      inp.addEventListener("blur", () => fin(true)); return; }
-    const row = e.target.closest(".tl-row"); if (!row) return; const tr = tracks[+row.dataset.tr]; if (!tr) return;
-    const s = snap((e.clientX - row.getBoundingClientRect().left) / st.pps, e), onlyN = tr.items.every(i => i.e == null), nt = e.shiftKey || onlyN;
-    const it = { id: fuid(), t: tr.name, n: "", s }; if (tr.g) it.g = tr.g; if (!nt) it.e = r3(s + .5); E.add(it); });
+  el.addEventListener("click", e => {
+    const tn = e.target.closest(".tl-tn"); if (tn && el.contains(tn)) { const tr = tracks[+tn.dataset.tr]; if (tr) E.track(tr, tn.getBoundingClientRect()); return; }
+    const gh = e.target.closest(".tl-gh"); if (gh && el.contains(gh)) E.group(gh.dataset.g || "", gh.getBoundingClientRect()); });
 }
 function prepTlineBlock(x){
   x.contentEditable = "false"; x.innerHTML = "";
@@ -2279,56 +2288,107 @@ function prepTlineBlock(x){
 }
 function openTlineEditor(block, isNew){
   let data = parseTlineAttr(block.getAttribute("data-tline")); let dirty = false;
-  if (!data.items.length) data.items = [{ id: fuid(), g: "", t: "", n: "", s: 0, e: 1 }];
+  if (!data.items.length && !(data.tracks || []).length) data.tracks = [{ g: "", t: "트랙 1" }];
   modal(`<header class="fe-hd"><h2>타임라인 편집</h2><div class="fe-tools"><input id="tlTitle" placeholder="제목 (선택)" value="${esc(data.title)}" style="width:220px"></div><span class="grow"></span><button class="btn subtle" data-te="cancel">취소</button><button class="btn primary" data-te="ok">적용</button></header>
-    <div class="ge-body tle"><div class="ge-prev" id="tlPrev" tabindex="-1" style="outline:none"></div>
-    <div class="fe-row"><button class="btn sm" data-te="add">+ 스테이트</button><button class="btn sm" data-te="addn">+ 노티파이 ◆</button><small class="fe-mut">타임라인에서: <b>막대 끌기</b> = 옮기기(다른 줄로 끌면 트랙 바꿈) · <b>양끝 끌기</b> = 길이 · <b>빈 곳 두 번 클릭</b> = 추가(Shift = 노티파이) · <b>트랙 이름 두 번 클릭</b> = 이름 바꾸기 · <b>Delete</b> = 고른 것 지우기 · 0.05초 단위(Shift 누르면 0.01초) · 위 트랙일수록 우선</small></div>
+    <div class="ge-body tle"><div class="fe-row"><button class="btn sm primary" data-te="trk">+ 트랙</button><small class="fe-mut"><b>줄 빈 곳 클릭</b> = 스테이트·노티파이 넣기 · <b>막대·◆ 클릭</b> = 이름·색·시간 · <b>끌기</b> = 옮기기(다른 줄로 끌면 트랙 바꿈) · <b>양끝 끌기</b> = 길이 · <b>트랙·묶음 이름 클릭</b> = 이름·묶음·순서 · <b>Delete</b> = 고른 것 지우기 · Shift 끌기 = 0.01초 · 위 트랙일수록 우선</small></div>
+    <div class="ge-prev" id="tlPrev" tabindex="-1" style="outline:none"></div>
+    <details class="tle-det"><summary>상세 표 — 세밀한 시간·빗금·설명</summary>
     <datalist id="tlGL"></datalist><datalist id="tlTL"></datalist>
-    <div class="ge-tbl"><table><thead><tr><th></th><th>묶음 <small>(선택)</small></th><th>트랙 <small>같으면 한 줄</small></th><th>이름</th><th>시작 (초)</th><th>끝 (초) <small>비우면 ◆노티파이</small></th><th title="막대 앞쪽에 빗금 칠할 길이(초)">앞 빗금</th><th title="막대 끝쪽에 빗금 칠할 길이(초) — 예: 0.5">뒤 빗금</th><th>색</th><th>설명</th><th></th></tr></thead><tbody id="tlRows"></tbody></table>
-    <small class="fe-mut" style="display:block;margin-top:6px">묶음·트랙 칸은 눌러서 있는 이름 고르기 · ↑↓로 순서 · 빗금 = 막대 앞·뒤에 칠할 길이(초) · 엑셀 표(묶음·트랙·이름·시작·끝·설명·앞 빗금·뒤 빗금)를 이름 칸에 붙여 넣으면 한꺼번에</small></div></div>`, "xl");
+    <div class="ge-tbl"><table><thead><tr><th></th><th>묶음 <small>(선택)</small></th><th>트랙 <small>같으면 한 줄</small></th><th>이름</th><th>시작 (초)</th><th>끝 (초) <small>비우면 ◆노티파이</small></th><th title="막대 앞쪽에 빗금 칠할 길이(초)">앞 빗금</th><th title="막대 끝쪽에 빗금 칠할 길이(초) — 예: 0.5">뒤 빗금</th><th>색</th><th>설명</th><th></th></tr></thead><tbody id="tlRows"></tbody></table></div>
+    <div class="fe-row" style="margin-top:6px"><button class="btn sm" data-te="add">+ 스테이트 줄</button><button class="btn sm" data-te="addn">+ 노티파이 줄</button><small class="fe-mut">↑↓로 순서 · 빗금 = 막대 앞·뒤에 칠할 길이(초) · 엑셀 표(묶음·트랙·이름·시작·끝·설명·앞 빗금·뒤 빗금)를 이름 칸에 붙여 넣으면 한꺼번에</small></div></details></div>`, "xl");
   const m = $("#scrim .modal"), tb = $("#tlRows"), prev = $("#tlPrev"); m.classList.add("lock");
+  const r3 = v => Math.round(v * 1000) / 1000, tkey = (g, t) => (g || "") + "\u0001" + t, ikey = x => tkey(x.g, x.t || x.n || "?");
   const tst = { t: 0, zoom: 1, flow: false }, byIdT = id => data.items.find(x => x.id === id), idxT = id => data.items.findIndex(x => x.id === id);
+  const curTracks = () => tlineTracks(cleanTline(data)).tracks, fixTracks = () => { data.tracks = curTracks().map(t => ({ g: t.g, t: t.name })); };
   const lists = () => { const u = a => [...new Set(a.filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("");
-    $("#tlGL").innerHTML = u(data.items.map(i => i.g)); $("#tlTL").innerHTML = u(data.items.map(i => i.t || i.n)); };
-  const markRow = id => { tb.querySelectorAll("tr.sel").forEach(r => r.classList.remove("sel")); const k = idxT(id); const tr = k >= 0 && tb.querySelector(`tr[data-k="${k}"]`); if (tr) { tr.classList.add("sel"); tr.scrollIntoView({ block: "nearest" }); } return tr; };
+    $("#tlGL").innerHTML = u([...data.items.map(i => i.g), ...(data.tracks || []).map(t => t.g)]); $("#tlTL").innerHTML = u([...data.items.map(i => i.t || i.n), ...(data.tracks || []).map(t => t.t)]); };
+  const markRow = id => { tb.querySelectorAll("tr.sel").forEach(r => r.classList.remove("sel")); const k = idxT(id); const tr = k >= 0 && tb.querySelector(`tr[data-k="${k}"]`); if (tr) tr.classList.add("sel"); return tr; };
+  const redraw = () => { dirty = true; rows(); preview(); };
+  /* 작은 메뉴·팝업 (타임라인 위에 뜸) */
+  let pop = null; const closePop = () => { if (pop) { pop.remove(); pop = null; } };
+  const openPop = (x, y, html) => { closePop(); pop = document.createElement("div"); pop.className = "tl-pop"; pop.innerHTML = html; document.body.appendChild(pop);
+    const W = pop.offsetWidth, H = pop.offsetHeight; pop.style.left = Math.max(8, Math.min(innerWidth - W - 8, x)) + "px"; pop.style.top = (y + H + 12 > innerHeight ? Math.max(8, y - H - 12) : y + 6) + "px";
+    pop.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePop(); prev.focus({ preventScroll: true }); } if (e.key === "Enter" && !e.isComposing && e.target.matches("input")) { e.preventDefault(); e.target.blur(); closePop(); prev.focus({ preventScroll: true }); } });
+    return pop; };
+  const outside = e => { if (!m.isConnected) { removeEventListener("pointerdown", outside, true); closePop(); return; } if (pop && !pop.contains(e.target) && !e.target.closest("#tlPrev .tl,[data-te=trk]")) closePop(); };
+  addEventListener("pointerdown", outside, true);
+  const insertItem = it => { let at = -1; data.items.forEach((x, j) => { if (ikey(x) === ikey(it)) at = j; }); data.items.splice(at >= 0 ? at + 1 : data.items.length, 0, it); tst.sel = it.id; redraw(); };
+  const colorOpts = c => FLOW_COLORS.map(([v, l]) => `<option value="${v}"${(c || "") === v ? " selected" : ""}>${l}</option>`).join("");
+  const itemPop = (id, x, y, focusName) => { const i = byIdT(id); if (!i) return; const nt = i.e == null; markRow(id);
+    const p = openPop(x, y, `<div class="tp-h">${nt ? "◆ 노티파이" : "▬ 스테이트"} <small>${esc([i.g, i.t || i.n].filter(Boolean).join(" · "))}</small></div>
+      <label>이름<input data-p="n" value="${esc(i.n || "")}" placeholder="${nt ? "노티파이 이름" : "스테이트 이름"}"></label>
+      ${nt ? `<label>시간 (초)<input data-p="s" inputmode="decimal" value="${i.s}"></label>` : `<div class="tp-2"><label>시작 (초)<input data-p="s" inputmode="decimal" value="${i.s}"></label><label>끝 (초)<input data-p="e" inputmode="decimal" value="${i.e}"></label></div>`}
+      <label>색<select data-p="c">${colorOpts(i.c)}</select></label>
+      <div class="tp-btns"><button type="button" class="btn sm subtle" data-p="del" style="color:var(--danger)">🗑 지우기</button><span class="grow"></span><button type="button" class="btn sm primary" data-p="ok">확인</button></div>`);
+    p.addEventListener("input", e => { const f = e.target.dataset.p; const i = byIdT(id); if (!f || !i) return; const v = e.target.value;
+      if (f === "s" || f === "e") { const n = tnum(v); if (n == null) return; i[f] = n; } else if (v === "") delete i[f]; else i[f] = v; redraw(); prev.querySelectorAll("[data-ti]").forEach(n => n.classList.toggle("sel", n.dataset.ti === id)); });
+    p.addEventListener("click", e => { const f = (e.target.closest("[data-p]") || {}).dataset; if (!f) return;
+      if (f.p === "del") { const k = idxT(id); if (k >= 0) data.items.splice(k, 1); tst.sel = null; closePop(); redraw(); }
+      if (f.p === "ok") { closePop(); prev.focus({ preventScroll: true }); } });
+    const ni = p.querySelector('[data-p="n"]'); if (focusName) { ni.focus(); ni.select(); } };
+  const addAt = (tr, t, nt) => { const it = { id: fuid(), t: tr.name, n: "", s: r3(t) }; if (tr.g) it.g = tr.g; if (!nt) it.e = r3(t + .5); insertItem(it);
+    const b = prev.querySelector(`[data-ti="${it.id}"]`), r = b && b.getBoundingClientRect(); if (r) itemPop(it.id, r.left, r.bottom, true); };
+  const renameTrack = (tr, g, nm) => { if (!nm || (g === tr.g && nm === tr.name)) return; fixTracks(); if (data.tracks.some(x => tkey(x.g, x.t) === tkey(g, nm))) { toast("같은 이름의 트랙이 이미 있어요"); return false; }
+    data.items.forEach(i => { if (ikey(i) === tkey(tr.g, tr.name)) { if (g) i.g = g; else delete i.g; i.t = nm; } });
+    data.tracks.forEach(x => { if (tkey(x.g, x.t) === tkey(tr.g, tr.name)) { x.g = g; x.t = nm; } }); tr.g = g; tr.name = nm; redraw(); return true; };
+  const trackPop = (tr, x, y, focusName) => { const p = openPop(x, y, `<div class="tp-h">트랙</div>
+      <label>이름<input data-p="name" value="${esc(tr.name)}"></label><label>묶음 <small>(비우면 묶음 없음)</small><input data-p="g" list="tlGL" value="${esc(tr.g || "")}" placeholder="예: 스테이트, 이벤트"></label>
+      <div class="tp-btns"><button type="button" class="btn sm" data-a="st">+ 스테이트</button><button type="button" class="btn sm" data-a="nt">+ 노티파이 ◆</button></div>
+      <div class="tp-btns"><button type="button" class="btn sm subtle" data-a="up">↑ 위로</button><button type="button" class="btn sm subtle" data-a="dn">↓ 아래로</button><span class="grow"></span><button type="button" class="btn sm subtle" data-a="del" style="color:var(--danger)">🗑 트랙 지우기</button></div>`);
+    p.addEventListener("change", e => { const f = e.target.dataset.p; if (!f) return; const nm = p.querySelector('[data-p="name"]').value.trim(), g = p.querySelector('[data-p="g"]').value.trim(); if (!nm) { e.target.value = f === "name" ? tr.name : tr.g; return; } renameTrack(tr, g, nm); });
+    p.addEventListener("click", e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a || !a.a) return; const b = e.target.closest("[data-a]");
+      if (a.a === "st" || a.a === "nt") { closePop(); addAt(tr, tst.t, a.a === "nt"); return; }
+      if (a.a === "up" || a.a === "dn") { fixTracks(); const L = data.tracks, k = L.findIndex(x => tkey(x.g, x.t) === tkey(tr.g, tr.name)); let j = k + (a.a === "up" ? -1 : 1);
+        if (j < 0 || j >= L.length || (L[j].g || "") !== (tr.g || "")) { toast("같은 묶음 안에서만 옮길 수 있어요"); return; } [L[k], L[j]] = [L[j], L[k]]; redraw(); return; }
+      if (a.a === "del") { const n = data.items.filter(i => ikey(i) === tkey(tr.g, tr.name)).length;
+        if (n && !b.dataset.sure) { b.dataset.sure = "1"; b.textContent = `정말 지울까요? (막대 ${n}개)`; return; }
+        data.items = data.items.filter(i => ikey(i) !== tkey(tr.g, tr.name)); fixTracks(); data.tracks = data.tracks.filter(x => tkey(x.g, x.t) !== tkey(tr.g, tr.name)); closePop(); redraw(); } });
+    if (focusName) { const ni = p.querySelector('[data-p="name"]'); ni.focus(); ni.select(); } };
+  const groupPop = (g, r) => { const p = openPop(r.left, r.bottom, `<div class="tp-h">묶음</div><label>이름 <small>(비우면 묶음 없음)</small><input data-p="g" value="${esc(g)}"></label>`);
+    p.addEventListener("change", e => { const v = e.target.value.trim(); if (v === g) return; fixTracks();
+      data.items.forEach(i => { if ((i.g || "") === g) { if (v) i.g = v; else delete i.g; } }); data.tracks.forEach(x => { if ((x.g || "") === g) x.g = v; }); g = v; redraw(); });
+    const ni = p.querySelector("input"); ni.focus(); ni.select(); };
   const edit = {
-    select: id => { markRow(id); prev.focus({ preventScroll: true }); }, /* Delete 키가 편집 창에 닿게 */
-    focus: id => { const tr = markRow(id); if (tr) tr.querySelector('[data-f="n"]').focus(); },
-    change: (id, p) => { const i = byIdT(id); if (!i) return; i.s = p.s; if (p.e != null) i.e = p.e;
-      if ("t" in p) { if (p.g) i.g = p.g; else delete i.g; i.t = p.t; const k = idxT(id); data.items.splice(k, 1); const key = x => (x.g || "") + "\u0001" + (x.t || x.n || "?"), me = key(i);
-        let at = -1; data.items.forEach((x, j) => { if (key(x) === me) at = j; }); data.items.splice(at >= 0 ? at + 1 : data.items.length, 0, i); }
-      dirty = true; rows(); preview(); markRow(id); prev.focus({ preventScroll: true }); },
-    add: it => { const key = x => (x.g || "") + "\u0001" + (x.t || x.n || "?"); let at = -1; data.items.forEach((x, j) => { if (key(x) === key(it)) at = j; }); data.items.splice(at + 1, 0, it);
-      tst.sel = it.id; dirty = true; rows(); preview(); const tr = markRow(it.id); if (tr) tr.querySelector('[data-f="n"]').focus(); },
-    rename: (g, old, nw) => { data.items.forEach(i => { if ((i.g || "") === (g || "") && (i.t || i.n || "?") === old) i.t = nw; }); dirty = true; rows(); preview(); } };
+    item: (id, r) => itemPop(id, r.left, r.bottom, false),
+    empty: (tr, t, x, y) => { const p = openPop(x, y, `<div class="tp-h">${esc(tr.name)} · ${tfmt(t)}</div><button type="button" class="tp-mi" data-a="st">▬ 스테이트 넣기</button><button type="button" class="tp-mi" data-a="nt">◆ 노티파이 넣기</button>`);
+      p.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a || !a.a) return; closePop(); addAt(tr, t, a.a === "nt"); }; },
+    track: (tr, r) => trackPop({ g: tr.g || "", name: tr.name }, r.left, r.bottom, false),
+    group: (g, r) => groupPop(g, r),
+    change: (id, p) => { closePop(); const i = byIdT(id); if (!i) return; i.s = p.s; if (p.e != null) i.e = p.e;
+      if ("t" in p) { if (p.g) i.g = p.g; else delete i.g; i.t = p.t; const k = idxT(id); data.items.splice(k, 1); let at = -1; data.items.forEach((x, j) => { if (ikey(x) === ikey(i)) at = j; }); data.items.splice(at >= 0 ? at + 1 : data.items.length, 0, i); }
+      redraw(); markRow(id); prev.focus({ preventScroll: true }); } };
   const preview = () => { data.title = $("#tlTitle").value; prev.innerHTML = ""; const v = document.createElement("div"); prev.appendChild(v); mountTline(v, cleanTline(data), { flow: tst.flow, st: tst, edit }); lists(); };
-  const rows = () => { tb.innerHTML = data.items.map((i, k) => `<tr data-k="${k}"><td class="mv"><button class="ibtn" data-mv="-1" title="위로 (우선순위 올리기)">↑</button><button class="ibtn" data-mv="1" title="아래로">↓</button></td>
+  const rows = () => { tb.innerHTML = data.items.map((i, k) => `<tr data-k="${k}"><td class="mv"><button class="ibtn" data-mv="-1" title="위로">↑</button><button class="ibtn" data-mv="1" title="아래로">↓</button></td>
       <td><input data-f="g" list="tlGL" value="${esc(i.g || "")}" style="width:110px" placeholder="최상위 연출"></td><td><input data-f="t" list="tlTL" value="${esc(i.t || "")}" style="width:130px" placeholder="Lock On Camera"></td>
       <td><input data-f="n" value="${esc(i.n || "")}" style="width:150px"></td><td><input data-f="s" inputmode="decimal" value="${i.s != null ? i.s : ""}" style="width:70px"></td>
       <td><input data-f="e" inputmode="decimal" value="${i.e != null ? i.e : ""}" style="width:70px" placeholder="◆"></td>
       <td><input data-f="bi" inputmode="decimal" value="${i.bi || ""}" style="width:56px" placeholder="0"></td><td><input data-f="bo" inputmode="decimal" value="${i.bo || ""}" style="width:56px" placeholder="0"></td>
-      <td><select data-f="c">${FLOW_COLORS.map(([c, l]) => `<option value="${c}"${(i.c || "") === c ? " selected" : ""}>${l}</option>`).join("")}</select></td>
-      <td><input data-f="note" value="${esc(i.note || "")}" style="width:170px"></td><td><button class="ibtn" data-del title="줄 삭제">✕</button></td></tr>`).join(""); };
+      <td><select data-f="c">${colorOpts(i.c)}</select></td>
+      <td><input data-f="note" value="${esc(i.note || "")}" style="width:170px"></td><td><button class="ibtn" data-del title="줄 삭제">✕</button></td></tr>`).join("");
+    if (tst.sel) markRow(tst.sel); };
   tb.addEventListener("input", e => { const tr = e.target.closest("tr"), f = e.target.dataset.f; if (!tr || !f) return; const i = data.items[+tr.dataset.k]; dirty = true; const v = e.target.value;
     if (f === "s" || f === "e" || f === "bi" || f === "bo") { const n = tnum(v); if (n == null || ((f === "bi" || f === "bo") && !n)) delete i[f]; else i[f] = n; } else if (v === "") delete i[f]; else i[f] = v; preview(); });
   tb.addEventListener("click", e => { const tr = e.target.closest("tr"); if (!tr) return; const k = +tr.dataset.k;
-    if (e.target.closest("[data-del]")) { data.items.splice(k, 1); dirty = true; rows(); preview(); }
-    const mv = e.target.closest("[data-mv]"); if (mv) { const j = k + +mv.dataset.mv; if (j < 0 || j >= data.items.length) return; [data.items[k], data.items[j]] = [data.items[j], data.items[k]]; dirty = true; rows(); preview(); } });
-  tb.addEventListener("paste", e => { const t = e.clipboardData.getData("text/plain"); if (!t || !/\t/.test(t)) return; e.preventDefault();
-    t.trim().split(/\r?\n/).forEach(line => { const c = line.split("\t"); const it = { id: fuid(), g: (c[0] || "").trim(), t: (c[1] || "").trim(), n: (c[2] || "").trim(), note: (c[5] || "").trim() }; const sv = tnum(c[3]), ev = tnum(c[4]), b1 = tnum(c[6]), b2 = tnum(c[7]); if (sv != null) it.s = sv; if (ev != null) it.e = ev; if (b1) it.bi = b1; if (b2) it.bo = b2; data.items.push(it); });
-    data.items = data.items.filter(i => i.n || i.t); dirty = true; rows(); preview(); });
+    if (e.target.closest("[data-del]")) { data.items.splice(k, 1); redraw(); }
+    const mv = e.target.closest("[data-mv]"); if (mv) { const j = k + +mv.dataset.mv; if (j < 0 || j >= data.items.length) return; [data.items[k], data.items[j]] = [data.items[j], data.items[k]]; redraw(); } });
   tb.addEventListener("focusin", e => { const tr = e.target.closest("tr"); if (!tr) return; const i = data.items[+tr.dataset.k]; if (!i) return; tst.sel = i.id;
     tb.querySelectorAll("tr.sel").forEach(r => r.classList.toggle("sel", r === tr)); tr.classList.add("sel"); prev.querySelectorAll("[data-ti]").forEach(n => n.classList.toggle("sel", n.dataset.ti === i.id)); });
+  tb.addEventListener("paste", e => { const t = e.clipboardData.getData("text/plain"); if (!t || !/\t/.test(t)) return; e.preventDefault();
+    t.trim().split(/\r?\n/).forEach(line => { const c = line.split("\t"); const it = { id: fuid(), g: (c[0] || "").trim(), t: (c[1] || "").trim(), n: (c[2] || "").trim(), note: (c[5] || "").trim() }; const sv = tnum(c[3]), ev = tnum(c[4]), b1 = tnum(c[6]), b2 = tnum(c[7]); if (sv != null) it.s = sv; if (ev != null) it.e = ev; if (b1) it.bi = b1; if (b2) it.bo = b2; data.items.push(it); });
+    data.items = data.items.filter(i => i.n || i.t); redraw(); });
   $("#tlTitle").oninput = () => { dirty = true; preview(); };
-  const add = note => { const last = data.items[data.items.length - 1], s = last ? (last.e != null ? last.e : (last.s || 0)) : 0; data.items.push(note ? { id: fuid(), g: last ? last.g : "", t: "Notify", n: "", s } : { id: fuid(), g: last ? last.g : "", t: "", n: "", s, e: Math.round((s + 1) * 1000) / 1000 }); dirty = true; rows(); preview(); const ins = tb.querySelectorAll('[data-f="n"]'); ins[ins.length - 1].focus(); };
+  const addRow = note => { const last = data.items[data.items.length - 1], s = last ? (last.e != null ? last.e : (last.s || 0)) : 0; data.items.push(note ? { id: fuid(), g: last ? last.g : "", t: "Notify", n: "", s } : { id: fuid(), g: last ? last.g : "", t: "", n: "", s, e: r3(s + 1) }); redraw(); const ins = tb.querySelectorAll('[data-f="n"]'); ins[ins.length - 1].focus(); };
   m.querySelector(".fe-hd").onclick = e => { const b = e.target.closest("[data-te]"); if (!b) return;
-    if (b.dataset.te === "ok") { if (!isNew) snapNow(); data.title = $("#tlTitle").value; block.setAttribute("data-tline", JSON.stringify(cleanTline(data))); closeModal(); prepTlineBlock(block); if (ed) ed.focus(); toast("타임라인을 넣었어요 — 페이지를 업데이트해야 저장돼요"); }
-    if (b.dataset.te === "cancel") { const close = () => { closeModal(); if (isNew) block.remove(); }; if (!dirty) return close();
+    if (b.dataset.te === "ok") { closePop(); if (!isNew) snapNow(); data.title = $("#tlTitle").value; block.setAttribute("data-tline", JSON.stringify(cleanTline(data))); closeModal(); prepTlineBlock(block); if (ed) ed.focus(); toast("타임라인을 넣었어요 — 페이지를 업데이트해야 저장돼요"); }
+    if (b.dataset.te === "cancel") { const close = () => { closePop(); closeModal(); if (isNew) block.remove(); }; if (!dirty) return close();
       const box = document.createElement("div"); box.className = "fe-text"; box.innerHTML = `<div class="fe-text-in" style="width:min(420px,100%)"><b>바꾼 내용을 버릴까요?</b><div class="fe-row" style="margin-top:14px"><span class="grow"></span><button class="btn subtle" data-t="x">계속 편집</button><button class="btn danger" data-t="ok">버리기</button></div></div>`;
       m.appendChild(box); box.querySelector('[data-t="x"]').onclick = () => box.remove(); box.querySelector('[data-t="ok"]').onclick = close; } };
-  m.querySelector('[data-te="add"]').onclick = () => add(false); m.querySelector('[data-te="addn"]').onclick = () => add(true);
-  m.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); const t = m.querySelector(".fe-text"); if (t) t.remove(); else m.querySelector('[data-te="cancel"]').click(); }
-    if ((e.key === "Delete" || e.key === "Backspace") && tst.sel && !e.target.closest("input,select,textarea")) { const k = idxT(tst.sel); if (k >= 0) { e.preventDefault(); data.items.splice(k, 1); tst.sel = null; dirty = true; rows(); preview(); } }
+  m.querySelector('[data-te="trk"]').onclick = () => { fixTracks(); const L = data.tracks, last = L[L.length - 1]; let n = L.length + 1; while (L.some(x => x.t === "트랙 " + n)) n++;
+    const tr = { g: last ? last.g : "", t: "트랙 " + n }; L.push(tr); redraw(); const tn = [...prev.querySelectorAll(".tl-tn")].pop(); const r = tn ? tn.getBoundingClientRect() : prev.getBoundingClientRect();
+    trackPop({ g: tr.g, name: tr.t }, r.left, r.bottom, true); };
+  m.querySelector('[data-te="add"]').onclick = () => addRow(false); m.querySelector('[data-te="addn"]').onclick = () => addRow(true);
+  m.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (pop) { closePop(); return; } const t = m.querySelector(".fe-text"); if (t) t.remove(); else m.querySelector('[data-te="cancel"]').click(); }
+    if ((e.key === "Delete" || e.key === "Backspace") && tst.sel && !e.target.closest("input,select,textarea")) { const k = idxT(tst.sel); if (k >= 0) { e.preventDefault(); data.items.splice(k, 1); tst.sel = null; closePop(); redraw(); } }
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); m.querySelector('[data-te="ok"]').click(); } });
   rows(); preview();
 }
