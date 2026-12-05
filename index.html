@@ -2816,7 +2816,27 @@ function optsFromRange(rg){
     else if (/^(기본값|기본|default|defaultvalue)$/i.test(key)) row.v = m[2].trim();
     else desc.push((rel > 0 ? "  ".repeat(rel) + "- " : "") + (key ? m[1].trim() + ": " + m[2].trim() : ln.t)); });
   flush();
+  /* 고른 범위에 표가 있으면 표 줄을 옵션으로 (머리 행: 프로퍼티·데이터 타입·기본 값·동작) — 표가 있으면 위 글은 제목만 씀 */
+  const tbls = [...ed.querySelectorAll("table")].filter(t => rg.intersectsNode(t) && !t.closest("div.opts,div.flow,div.gantt,div.tline"));
+  const trows = tbls.flatMap(t => optsFromTable(t, typeOf, txt));
+  if (trows.length) { const t0 = lines.find(l => !l.li); return cleanOpts({ title: t0 ? t0.t : "", rows: trows }); }
   return rows.length ? cleanOpts({ title, rows }) : null;
+}
+/* 표 하나 → 옵션 줄 목록. 머리 행 이름으로 열을 찾고, 못 찾으면 이름·타입·기본값·설명 순서로 봄 */
+function optsFromTable(tbl, typeOf, txt){
+  const trs = [...tbl.rows].filter(r => r.cells.length >= 2); if (!trs.length) return [];
+  const head = [...trs[0].cells].map(c => txt(c).replace(/\s+/g, "").toLowerCase());
+  const find = re => head.findIndex(h => re.test(h));
+  let ci = { n: find(/^(프로퍼티|속성|이름|변수|항목|파라미터|property|name|param)/), t: find(/(타입|자료형|type)/), v: find(/(기본|default)/), d: find(/(동작|설명|비고|desc|note|역할)/) };
+  let body = trs.slice(1);
+  if (ci.n < 0) { if (ci.t >= 0 || ci.v >= 0) ci.n = 0; else { ci = { n: 0, t: 1, v: 2, d: 3 }; body = trs; } }
+  return body.map(r => { const cell = i => i >= 0 && r.cells[i] ? txt(r.cells[i]) : "";
+    const n = cell(ci.n); if (!n) return null; const tv = cell(ci.t), row = { n: n.slice(0, 80), t: tv ? typeOf(tv) : "text", v: cell(ci.v) }, desc = [];
+    const ch = /[(（]([^)）]*[/|,][^)）]*)[)）]/.exec(tv); if (row.t === "enum" && ch) desc.push("선택지: " + ch[1].trim());
+    else if (row.t === "text" && tv) desc.push("타입: " + tv);
+    if (/^(none|null|없음|-)$/i.test(row.v)) row.v = "";
+    if (row.t === "check") row.v = /^(true|1|on|켬|예)$/i.test(row.v);
+    const d = cell(ci.d); if (d) desc.push(d); if (desc.length) row.d = desc.join("\n").slice(0, 2000); return row; }).filter(Boolean);
 }
 
 /* 옵션 패널·플로우·간트 블록: 고르기 / 지우기 / 편집 열기 */
@@ -3809,7 +3829,8 @@ function insertKind(k){
   else if (k === "status") { const sp = newChip(statusChip()); if (sp) openStatusPop(sp, true); }
   else if (["expand", "layout2", "layout3", "toc", "decision"].includes(k)) { const [el, f] = mkBlock(k); insertBlock(el, f || undefined); if (k === "toc") prepEditor(ed); }
   else if (k === "include") openPicker("", "include");
-  else if (k === "opts") { const sel = getSelection(), rg = sel.rangeCount && !sel.isCollapsed && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+  else if (k === "opts") { const sel = getSelection(); let rg = sel.rangeCount && !sel.isCollapsed && ed.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    if (!rg && tsel && tsel.tbl.isConnected) { rg = document.createRange(); rg.selectNode(tsel.tbl); const t = tsel.tbl; clearTsel(); const r = document.createRange(); r.setStartAfter(t); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); }
     const got = rg ? optsFromRange(rg) : null; if (rg) { const r = rg.cloneRange(); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); saveSel(); }
     const x = document.createElement("div"); x.className = "opts"; x.setAttribute("data-opts", got ? JSON.stringify(got) : "{}"); insertBlock(x); openOptsEditor(x, true); }
   else if (k === "side") { const el = document.createElement("div"); el.className = "cols c2 fit"; el.innerHTML = `<div class="col"><p><br></p></div><div class="col"><p><br></p></div>`; insertBlock(el, el.querySelector("p")); }

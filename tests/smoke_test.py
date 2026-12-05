@@ -990,6 +990,20 @@ with sync_playwright() as p:
     # 67) 글머리 두 개 겹침 정리
     r = pg.evaluate("[sanitize('<ul><li>Guard_ForceX<ul><li>밀어낼 거리</li></ul></li><li><ul><li>가드한 대상을 밀어낼 거리</li></ul></li></ul>'), sanitize('<ul><li><ul><li>a</li><li>b</li></ul></li><li>c</li></ul>')]")
     check("글머리 겹침: 자기 글 없는 칸은 앞 칸 밑으로/위로", r == ["<ul><li>Guard_ForceX<ul><li>밀어낼 거리</li></ul><ul><li>가드한 대상을 밀어낼 거리</li></ul></li></ul>", "<ul><li>a</li><li>b</li><li>c</li></ul>"], f"{r}")
+    # 표째 드래그 → 옵션 패널 (머리 행으로 열 찾기, ENUM 선택지, None = 빈 값) / 표 칸 여러 개 고른 상태에서도
+    pg.goto(URL + "#/"); pg.wait_for_timeout(150); pg.click("#createBtn"); pg.wait_for_timeout(250); pg.fill("#edTitle", "표옵션"); pg.click("#ed")
+    pg.evaluate(r"""(() => { const e = document.querySelector('#ed'); e.innerHTML = '<p>Task : SetFlagValue</p><ol><li>값을 바꾼다.</li></ol><table><tbody><tr><th>프로퍼티</th><th>데이터 타입</th><th>기본 값</th><th>동작</th></tr><tr><td>FlagName</td><td>Name</td><td>None</td><td>바꿀 플래그 이름</td></tr><tr><td>Operation</td><td>ENUM (Set / Add / Clear)</td><td>Set</td><td>값을 어떻게</td></tr><tr><td>Duration</td><td>Float</td><td>0</td><td>만료 시간</td></tr></tbody></table><p>끝</p>';
+      const r = document.createRange(); r.setStart(e.firstChild.firstChild, 0); r.setEnd(e.querySelector('table').nextElementSibling.firstChild, 0); getSelection().removeAllRanges(); getSelection().addRange(r); saveSel(); insertKind('opts'); })()""")
+    pg.wait_for_timeout(200)
+    tn = pg.locator('#opRows [data-f="n"]').evaluate_all("els => els.map(x => x.value)"); tk = pg.locator('#opRows select').evaluate_all("els => els.map(x => x.value)")
+    tv = pg.locator('#opRows [data-f="v"]').evaluate_all("els => els.map(x => x.value)"); td_ = pg.locator('#opRows [data-f="d"]').evaluate_all("els => els.map(x => x.value)"); tt = pg.locator("#opTitle").input_value()
+    pg.click('[data-oe="ok"]'); pg.wait_for_timeout(150)
+    tbl_ok = tt == "Task : SetFlagValue" and tn == ["FlagName", "Operation", "Duration"] and tk == ["text", "enum", "num"] and tv[:3] == ["", "Set", "0"] and "선택지: Set / Add / Clear" in td_[1] and "타입: Name" in td_[0]
+    pg.evaluate("""(() => { const t = document.querySelector('#ed table'); tsel = { tbl: t, r0: 0, c0: 0, r1: 1, c1: 1 }; paintTsel(); getSelection().removeAllRanges(); insertKind('opts'); })()"""); pg.wait_for_timeout(200)
+    tn2 = pg.locator('#opRows [data-f="n"]').evaluate_all("els => els.map(x => x.value)")
+    pg.click('[data-oe="ok"]'); pg.wait_for_timeout(150)
+    check("표를 드래그(또는 칸 고르기)해서 옵션 패널 만들기", tbl_ok and tn2 == ["FlagName", "Operation", "Duration"], f"{tt},{tn},{tk},{tv},{td_},{tn2}")
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
