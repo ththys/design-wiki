@@ -520,7 +520,7 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .tl-rows{position:relative;background-image:linear-gradient(90deg,var(--line2) 1px,transparent 1px)}
 .tl-grow{position:absolute;left:0;right:0;background:var(--hover);opacity:.6;border-bottom:1px solid var(--line2)}
 .tl-row{position:absolute;left:0;right:0;border-bottom:1px solid var(--line2)}
-.tl.ed .tl-st,.tl.ed .tl-nt i{cursor:grab} .tl.ed .tl-w{cursor:default} .tl.drag,.tl.drag *{cursor:grabbing!important;user-select:none}
+.tl.ed .tl-st,.tl.ed .tl-nt i{cursor:grab} .tl.ed .tl-w{cursor:default} .tl.drag,.tl.drag *,body.tl-dragging,body.tl-dragging *{cursor:grabbing!important;user-select:none}
 .tl-st .tl-hl,.tl-st .tl-hr{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize!important;z-index:2} .tl-st .tl-hl{left:0} .tl-st .tl-hr{right:0} .tl-st .tl-hl:hover,.tl-st .tl-hr:hover{background:rgba(255,255,255,.35)}
 .tl-st.sel{outline:2px solid var(--brand);outline-offset:1px} .tl-nt.sel i{outline:2px solid var(--brand);outline-offset:2px}
 .tl-row.drop{background:color-mix(in srgb,var(--brand) 14%,transparent)}
@@ -2290,7 +2290,7 @@ function openTlineEditor(block, isNew){
   let data = parseTlineAttr(block.getAttribute("data-tline")); let dirty = false;
   if (!data.items.length && !(data.tracks || []).length) data.tracks = [{ g: "", t: "트랙 1" }];
   modal(`<header class="fe-hd"><h2>타임라인 편집</h2><div class="fe-tools"><input id="tlTitle" placeholder="제목 (선택)" value="${esc(data.title)}" style="width:220px"></div><span class="grow"></span><button class="btn subtle" data-te="cancel">취소</button><button class="btn primary" data-te="ok">적용</button></header>
-    <div class="ge-body tle"><div class="fe-row"><button class="btn sm primary" data-te="trk">+ 트랙</button><button class="btn sm" data-te="dst">+ 스테이트 ▾</button><button class="btn sm" data-te="dnt">+ 노티파이 ◆ ▾</button><small class="fe-mut"><b>▾ 버튼</b>에서 트랙 고르기(빨간 재생선 위치에 생김) · <b>줄 빈 곳 클릭</b>도 넣기 · <b>막대·◆ 클릭</b> = 이름·색·시간 · <b>끌기</b> = 옮기기(다른 줄로 끌면 트랙 바꿈) · <b>양끝 끌기</b> = 길이 · <b>트랙·묶음 이름 클릭</b> = 이름·묶음·순서 · <b>Delete</b> = 고른 것 지우기 · Shift 끌기 = 0.01초 · 위 트랙일수록 우선</small></div>
+    <div class="ge-body tle"><div class="fe-row"><button class="btn sm primary" data-te="trk">+ 트랙</button><button class="btn sm" data-te="dst" style="cursor:grab" title="끌어서 타임라인 줄에 놓기 · 그냥 누르면 트랙 고르기">+ 스테이트 ▾</button><button class="btn sm" data-te="dnt" style="cursor:grab" title="끌어서 타임라인 줄에 놓기 · 그냥 누르면 트랙 고르기">+ 노티파이 ◆ ▾</button><small class="fe-mut"><b>▾ 버튼</b>을 끌어서 줄에 놓기(그 자리에 생김) · 그냥 누르면 트랙 고르기 · <b>줄 빈 곳 클릭</b>도 넣기 · <b>막대·◆ 클릭</b> = 이름·색·시간 · <b>끌기</b> = 옮기기(다른 줄로 끌면 트랙 바꿈) · <b>양끝 끌기</b> = 길이 · <b>트랙·묶음 이름 클릭</b> = 이름·묶음·순서 · <b>Delete</b> = 고른 것 지우기 · Shift 끌기 = 0.01초 · 위 트랙일수록 우선</small></div>
     <div class="ge-prev" id="tlPrev" tabindex="-1" style="outline:none"></div>
     <details class="tle-det"><summary>상세 표 — 세밀한 시간·빗금·설명</summary>
     <datalist id="tlGL"></datalist><datalist id="tlTL"></datalist>
@@ -2396,7 +2396,19 @@ function openTlineEditor(block, isNew){
     p.onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; closePop();
       if (b.dataset.k === "new") { fixTracks(); let n = data.tracks.length + 1; while (data.tracks.some(x => x.t === "트랙 " + n)) n++; const last = data.tracks[data.tracks.length - 1]; const tr = { g: last ? last.g : "", t: "트랙 " + n }; data.tracks.push(tr); addAt({ g: tr.g, name: tr.t }, tst.t, nt); return; }
       const t = L[+b.dataset.k]; if (t) addAt(t, tst.t, nt); }; };
-  m.querySelector('[data-te="dst"]').onclick = e => addMenu(e.currentTarget, false); m.querySelector('[data-te="dnt"]').onclick = e => addMenu(e.currentTarget, true);
+  /* + 스테이트 / + 노티파이 버튼: 그냥 누르면 트랙 고르기 목록, 끌어서 타임라인 줄에 놓으면 그 자리(트랙·시간)에 넣기 */
+  ["dst", "dnt"].forEach(k => { const btn = m.querySelector(`[data-te="${k}"]`), nt = k === "dnt";
+    btn.addEventListener("pointerdown", e => { if (e.button) return; e.preventDefault(); const x0 = e.clientX, y0 = e.clientY; let drag = false, hit = null, gh = null;
+      const find = ev => { const row = document.elementsFromPoint(ev.clientX, ev.clientY).find(n => n.classList && n.classList.contains("tl-row") && prev.contains(n)); if (!row) return null;
+        const tr = curTracks()[+row.dataset.tr], q = ev.shiftKey ? .01 : .05; if (!tr) return null; return { row, tr, t: Math.max(0, r3(Math.round((ev.clientX - row.getBoundingClientRect().left) / tst.pps / q) * q)) }; };
+      const mv = ev => { if (!drag && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+        if (!drag) { drag = true; closePop(); gh = document.createElement("div"); gh.className = "tl-dt"; document.body.appendChild(gh); document.body.classList.add("tl-dragging"); }
+        prev.querySelectorAll(".tl-row.drop").forEach(r => r.classList.remove("drop")); hit = find(ev); if (hit) hit.row.classList.add("drop");
+        gh.textContent = (nt ? "◆ 노티파이" : "▬ 스테이트") + (hit ? ` → ${hit.tr.name} · ${tfmt(hit.t)}` : " — 타임라인 줄에 놓으세요"); gh.style.left = ev.clientX + 12 + "px"; gh.style.top = ev.clientY + 14 + "px"; };
+      const up = ev => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); document.body.classList.remove("tl-dragging");
+        prev.querySelectorAll(".tl-row.drop").forEach(r => r.classList.remove("drop")); if (gh) gh.remove();
+        if (!drag) { addMenu(btn, nt); return; } if (hit) addAt(hit.tr, hit.t, nt); };
+      addEventListener("pointermove", mv); addEventListener("pointerup", up); }); });
   m.querySelector('[data-te="add"]').onclick = () => addRow(false); m.querySelector('[data-te="addn"]').onclick = () => addRow(true);
   m.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (pop) { closePop(); return; } const t = m.querySelector(".fe-text"); if (t) t.remove(); else m.querySelector('[data-te="cancel"]').click(); }
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); m.querySelector('[data-te="ok"]').click(); } });
