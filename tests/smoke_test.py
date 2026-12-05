@@ -1036,6 +1036,15 @@ with sync_playwright() as p:
       return [all.includes('전체'), all.includes(pages[0].title || '제목 없음'), sub.includes('이 페이지 아래'), sv]; })()""")
     check("페이지 트리 블록: 전체·하위 그리기, 저장 정리", out[0] and out[1] and out[2] and out[3] == '<div class="ptree" data-scope="sub"></div><div class="ptree" data-scope="all"></div>', str(out))
 
+    # 타임라인 편집 창: 막대 끌어 옮기기·다른 줄로 끌어 트랙 바꾸기 (편집 콜백 단위)
+    out = pg.evaluate("""(() => { const d = { items: [{ id: 'x1', g: 'A', t: '1', n: 'a', s: 0, e: 1 }, { id: 'x2', g: 'B', t: '2', n: 'b', s: 1 }] }; let got = null;
+      const v = document.createElement('div'); v.style.width = '900px'; document.body.appendChild(v);
+      mountTline(v, d, { st: {}, edit: { change: (id, p) => got = [id, p], select(){}, add(){}, focus(){}, rename(){} } });
+      const b = v.querySelector('[data-ti="x1"]'), r = b.getBoundingClientRect(), row2 = v.querySelector('.tl-row[data-tr="1"]').getBoundingClientRect();
+      const P = (t, x, y) => (t === 'pointerdown' ? b : window).dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, button: 0 }));
+      P('pointerdown', r.left + 30, r.top + 5); P('pointermove', r.left + 30 + 40, row2.top + 10); P('pointerup', r.left + 70, row2.top + 10); v.remove(); return got; })()""")
+    check("타임라인 편집: 끌어서 옮기기·트랙 바꾸기", bool(out) and out[0] == "x1" and out[1]["s"] > 0 and out[1].get("t") == "2", str(out))
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
