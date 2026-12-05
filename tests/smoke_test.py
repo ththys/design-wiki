@@ -1047,6 +1047,10 @@ with sync_playwright() as p:
     check("타임라인: 빈 트랙 저장·순서", out2[0] == 1 and out2[1] == "빈 트랙,A", str(out2))
     check("타임라인 편집: 끌어서 옮기기·트랙 바꾸기", bool(out) and out[0] == "x1" and out[1]["s"] > 0 and out[1].get("t") == "2", str(out))
 
+    # 수정 기록 비교: 바뀐 줄 색칠 (+/−)
+    out = pg.evaluate("""(() => { const r = diffPages({ title: 'A', html: '<ul><li>가</li><li>나</li></ul>' }, { title: 'A', html: '<ul><li>가</li><li>나 고침</li><li>다</li></ul>' }); return [r.add, r.del, r.html.includes('<ins>고침</ins>')]; })()""")
+    check("수정 기록 비교: 더한 줄·뺀 줄·낱말 색칠", out[0] == 2 and out[1] == 1 and out[2], str(out))
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

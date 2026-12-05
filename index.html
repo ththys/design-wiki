@@ -713,12 +713,23 @@ mark.cqm{background:rgba(245,183,0,.16);color:inherit;border-bottom:2px solid rg
 .field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
 .field label{font-size:12px;font-weight:600;color:var(--sub)}
 .err{color:var(--danger);font-size:13px;margin:4px 0}
-.hist{display:grid;grid-template-columns:260px 1fr;gap:0;min-height:50vh}
-.hist .hl{border-right:1px solid var(--line);overflow:auto;max-height:65vh}
+.hist{display:grid;grid-template-columns:260px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:0;height:calc(100vh - 190px);min-height:240px} /* 창 높이 안에서 목록·내용이 각자 스크롤 (아래가 잘리지 않게) */
+.hist .hl{border-right:1px solid var(--line);overflow:auto;min-height:0}
 .hist .hl button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px;border-bottom:1px solid var(--line2);cursor:pointer}
 .hist .hl button.on{background:var(--sel)}
 .hist .hl small{display:block;color:var(--muted);font-size:12px}
-.hist .hv{padding:6px 20px;overflow:auto;max-height:70vh}
+.hist .hv{padding:0 20px 24px;overflow:auto;min-height:0}
+.hv-tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:3;background:var(--panel);padding:10px 0 8px;border-bottom:1px solid var(--line2);margin-bottom:8px}
+.hv-tabs button{border:1px solid var(--line);background:none;border-radius:4px;padding:3px 10px;cursor:pointer;color:var(--sub);font-size:12.5px} .hv-tabs button.on{background:var(--sel);color:var(--brand);border-color:var(--brand)}
+.hv-tabs .cnt{font-size:12.5px;margin-left:6px} .hv-tabs .cnt b.a{color:var(--ok-b)} .hv-tabs .cnt b.d{color:var(--err-b)}
+.df{font-size:14px;line-height:1.65}
+.df-l{display:flex;gap:8px;padding:1px 8px;border-left:3px solid transparent;white-space:pre-wrap;word-break:break-word} .df-l .sg{flex:none;width:12px;color:var(--muted);font-family:var(--mono)}
+.df-add{background:var(--ok);border-left-color:var(--ok-b)} .df-add .sg{color:var(--ok-b)}
+.df-del{background:var(--err);border-left-color:var(--err-b)} .df-del .sg{color:var(--err-b)} .df-del .tx{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--err-b) 60%,transparent)}
+.df-eq{color:var(--muted)} .df-h .tx{font-weight:700;color:var(--ink)} .df-eq.df-h .tx{color:var(--sub)}
+.df-skip{color:var(--muted);font-size:12px;padding:3px 8px 3px 31px;cursor:pointer;user-select:none} .df-skip:hover{color:var(--brand)}
+.df ins{background:color-mix(in srgb,var(--ok-b) 38%,transparent);text-decoration:none;border-radius:2px} .df del{background:color-mix(in srgb,var(--err-b) 38%,transparent);border-radius:2px}
+.df-none{color:var(--muted);padding:20px 8px}
 .hist .hv table,.hist .hv table[data-w]{width:auto!important;min-width:100%;table-layout:auto}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:4px;box-shadow:var(--shadow);z-index:70;display:flex;gap:12px;align-items:center;font-size:14px}
 .toast button{background:none;border:0;color:var(--brand-h);font-weight:600;cursor:pointer;padding:0}
@@ -761,7 +772,7 @@ mark.cqm{background:rgba(245,183,0,.16);color:inherit;border-bottom:2px solid rg
   .mtoggle{display:inline-grid}
   .content,.below{padding-left:18px;padding-right:18px}
   .tsearch{max-width:none}
-  .hist{grid-template-columns:1fr} .hist .hl{max-height:30vh;border-right:0;border-bottom:1px solid var(--line)}
+  .hist{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)} .hist .hl{max-height:30vh;border-right:0;border-bottom:1px solid var(--line)}
 }
 </style>
 </head>
@@ -3677,15 +3688,67 @@ async function showHistory(id){
   let list = []; try { list = await store.history(id); } catch (ex) { $("#hl").innerHTML = `<div style="padding:14px">${esc(errMsg(ex))}</div>`; return; }
   const cur = { id: "_cur", title: p.title, html: p.html, version: p.version, at: p.updatedAt, by: p.updatedBy, current: true };
   const all = [cur, ...list];
-  let pick = 0;
+  let pick = 0, mode = "diff";
+  const vname = h => h.current ? `현재(버전 ${h.version || "?"})` : "버전 " + (h.version || "?");
   const draw = () => {
     $("#hl").innerHTML = all.map((h, i) => `<button type="button" class="${i === pick ? "on" : ""}" data-h="${i}"><b>${h.current ? "현재 버전" : "버전 " + (h.version || "?")}</b><small>${esc((h.by && h.by.name) || "")} · ${when(h.at)}</small></button>`).join("");
-    const h = all[pick]; $("#hv").innerHTML = `<h1 class="ptitle" style="margin-top:6px">${esc(h.title || "")}</h1>` + sanitize(h.html); renderExtras($("#hv"), id);
+    const h = all[pick], prevH = all[pick + 1], md = prevH ? mode : "full";
+    const df = prevH ? diffPages(prevH, h) : null;
+    const tabs = `<div class="hv-tabs">${prevH ? `<button type="button" data-hm="diff" class="${md === "diff" ? "on" : ""}">바뀐 점 (${esc(vname(prevH))} → ${esc(vname(h))})</button>` : ""}<button type="button" data-hm="full" class="${md === "full" ? "on" : ""}">전체 보기</button>${df ? `<span class="cnt"><b class="a">+${df.add}</b> <b class="d">−${df.del}</b></span>` : `<span class="cnt" style="color:var(--muted)">첫 버전이에요</span>`}</div>`;
+    if (md === "diff") { $("#hv").innerHTML = tabs + df.html; $("#hv").querySelectorAll(".df-skip").forEach(x => x.onclick = () => { x.nextElementSibling.hidden = false; x.remove(); }); }
+    else { $("#hv").innerHTML = tabs + `<h1 class="ptitle" style="margin-top:6px">${esc(h.title || "")}</h1>` + sanitize(h.html); renderExtras($("#hv"), id); }
+    $("#hv").querySelectorAll("[data-hm]").forEach(b => b.onclick = () => { mode = b.dataset.hm; draw(); });
     $("#hRestore").disabled = !!h.current; $("#hInfo").textContent = h.current ? "" : "되돌려도 지금 버전은 기록에 남아요";
     $("#hl").querySelectorAll("[data-h]").forEach(b => b.onclick = () => { pick = +b.dataset.h; draw(); });
   };
   draw();
   $("#hRestore").onclick = async () => { const h = all[pick]; if (h.current) return; closeModal(); await savePageContent(id, h.title, h.html, true); toast(`버전 ${h.version}으로 되돌렸어요`); };
+}
+/* 수정 기록 비교: 본문을 줄(제목·목록 한 칸·문단·표 한 행·옵션 한 줄·타임라인 한 개)로 펴서 줄 단위로 비교하고, 고친 줄은 낱말 단위로 색칠 */
+function diffLinesOf(html){
+  const d = document.createElement("div"); d.innerHTML = sanitize(html || ""); const out = [], push = (t, dep, h) => { t = (t || "").replace(/[\u00a0\u200b]/g, " ").replace(/\s+/g, " ").trim(); if (t) out.push({ t, d: dep, h: !!h }); };
+  const walk = (n, dep) => { for (const c of n.children) { const T = c.tagName;
+    if (c.matches("div.opts")) { const o = parseOptsAttr(c.getAttribute("data-opts")); push("[옵션] " + (o.title || ""), dep, true); o.rows.forEach(r => push(`${r.n} = ${r.t === "check" ? (r.v ? "✓" : "✗") : r.v}${r.d ? "  — " + r.d.replace(/\n/g, " / ") : ""}`, dep + 1)); continue; }
+    if (c.matches("div.flow")) { push("[플로우] " + flowText(parseFlowAttr(c.getAttribute("data-flow"))), dep); continue; }
+    if (c.matches("div.tline")) { const tl = parseTlineAttr(c.getAttribute("data-tline")); push("[타임라인] " + (tl.title || ""), dep, true);
+      tl.items.forEach(i => push(`${[i.g, i.t].filter(Boolean).join(" · ")} — ${i.n || "(이름 없음)"}  ${tfmt(i.s)}${i.e != null ? " ~ " + tfmt(i.e) : " ◆"}${i.bi ? " 앞빗금 " + tfmt(i.bi) : ""}${i.bo ? " 뒤빗금 " + tfmt(i.bo) : ""}${i.c ? " (" + i.c + ")" : ""}`, dep + 1)); continue; }
+    if (c.matches("div.gantt")) { push("[간트] " + c.textContent, dep); continue; }
+    if (c.matches("div.toc,div.ptree")) continue;
+    if (/^(UL|OL)$/.test(T)) { walk(c, dep + 1); continue; }
+    if (T === "LI") { push("• " + [...c.childNodes].filter(x => !(x.nodeType === 1 && /^(UL|OL|DIV)$/.test(x.tagName))).map(x => x.textContent).join(""), dep); walk(c, dep); continue; }
+    if (T === "TABLE") { c.querySelectorAll("tr").forEach(r => push([...r.cells].map(x => x.textContent.trim()).join(" | "), dep)); continue; }
+    if (/^H[1-6]$/.test(T)) { push(c.textContent, dep, true); continue; }
+    if ((T === "DIV" || T === "BLOCKQUOTE" || T === "DETAILS") && c.querySelector("p,h1,h2,h3,h4,h5,h6,ul,ol,table,div")) { walk(c, dep); continue; }
+    if (T === "HR") { push("────", dep); continue; }
+    push(c.textContent, dep); } };
+  walk(d, 0); return out;
+}
+function lcsPairs(a, b, eq){ const n = a.length, m = b.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = eq(a[i], b[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ops = []; let i = 0, j = 0; while (i < n && j < m) { if (eq(a[i], b[j])) { ops.push(["=", a[i], b[j]]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) ops.push(["-", a[i++]]); else ops.push(["+", b[j++]]); }
+  while (i < n) ops.push(["-", a[i++]]); while (j < m) ops.push(["+", b[j++]]); return ops; }
+function wordDiff(x, y){ const A = x.split(/(\s+)/), B = y.split(/(\s+)/); if (A.length * B.length > 40000) return [esc(x), esc(y)];
+  const ops = lcsPairs(A, B, (p, q) => p === q); let l = "", r = "";
+  ops.forEach(([o, p]) => { if (o === "=") { l += esc(p); r += esc(p); } else if (o === "-") l += /\S/.test(p) ? `<del>${esc(p)}</del>` : esc(p); else r += /\S/.test(p) ? `<ins>${esc(p)}</ins>` : esc(p); }); return [l, r]; }
+function diffPages(oldH, newH){
+  const A = diffLinesOf(oldH.html), B = diffLinesOf(newH.html);
+  if ((oldH.title || "") !== (newH.title || "")) { A.unshift({ t: "제목: " + (oldH.title || ""), d: 0, h: true }); B.unshift({ t: "제목: " + (newH.title || ""), d: 0, h: true }); }
+  const ops = A.length * B.length > 600000 ? [...A.map(x => ["-", x]), ...B.map(x => ["+", x])] : lcsPairs(A, B, (p, q) => p.t === q.t && p.d === q.d);
+  /* 바로 붙은 빼기·더하기 묶음은 짝지어 낱말 단위 색칠 */
+  const rows = []; let k = 0, add = 0, del = 0;
+  while (k < ops.length) { if (ops[k][0] === "=") { rows.push({ k: "eq", l: ops[k][2], h: esc(ops[k][2].t) }); k++; continue; }
+    const ds = [], as = []; while (k < ops.length && ops[k][0] !== "=") { (ops[k][0] === "-" ? ds : as).push(ops[k][1]); k++; }
+    del += ds.length; add += as.length; const pair = Math.min(ds.length, as.length), dh = [], ah = [];
+    ds.forEach((x, i) => { if (i < pair) { const [l, r] = wordDiff(x.t, as[i].t); dh.push(l); ah[i] = r; } else dh.push(esc(x.t)); });
+    as.forEach((x, i) => { if (ah[i] == null) ah[i] = esc(x.t); });
+    ds.forEach((x, i) => rows.push({ k: "del", l: x, h: dh[i] })); as.forEach((x, i) => rows.push({ k: "add", l: x, h: ah[i] })); }
+  if (!add && !del) return { add, del, html: `<div class="df-none">이 두 버전은 글 내용이 같아요 (서식·꾸밈만 바뀌었을 수 있어요)</div>` };
+  const line = r => `<div class="df-l df-${r.k}${r.l.h ? " df-h" : ""}" style="padding-left:${8 + r.l.d * 18}px"><span class="sg">${r.k === "add" ? "+" : r.k === "del" ? "−" : ""}</span><span class="tx">${r.h}</span></div>`;
+  /* 안 바뀐 줄은 바뀐 곳 앞뒤 2줄만 보이고 나머지는 접기 */
+  const near = rows.map((r, i) => r.k !== "eq" || rows.slice(Math.max(0, i - 2), i + 3).some(x => x.k !== "eq"));
+  let html = "", i = 0; while (i < rows.length) { if (near[i]) { html += line(rows[i]); i++; continue; }
+    let j = i; while (j < rows.length && !near[j]) j++; html += `<div class="df-skip">⋯ 같은 줄 ${j - i}개 (눌러서 보기)</div><div hidden>${rows.slice(i, j).map(line).join("")}</div>`; i = j; }
+  return { add, del, html: `<div class="df">${html}</div>` };
 }
 /* 맨 끝에 Enter로 생긴 빈 줄들은 저장하지 않음 (칸·목록 끝의 빈 줄바꿈도) */
 function trimTail(html){
