@@ -180,7 +180,9 @@ body.rzing{cursor:col-resize;user-select:none} body.rzing *{cursor:col-resize!im
 .doc code{font-family:var(--mono);font-size:.88em;background:var(--code);border:1px solid var(--line2);border-radius:3px;padding:1px 4px}
 .doc pre{font-family:var(--mono);font-size:13px;line-height:1.6;background:var(--code);border:1px solid var(--line2);border-radius:4px;padding:12px 14px;margin:0 0 14px;overflow:auto;white-space:pre-wrap}
 .doc pre code{background:none;border:0;padding:0}
-.doc table{border-collapse:collapse;margin:0 0 16px;width:100%;table-layout:fixed} .doc table[data-w]{margin-left:0;margin-right:auto;table-layout:auto} .doc th,.doc td{word-break:keep-all}
+.doc table{border-collapse:collapse;margin:0 0 16px;width:100%;table-layout:fixed} .doc table[data-w]{margin-left:0;margin-right:auto;table-layout:auto} .doc th,.doc td{word-break:keep-all;overflow-wrap:break-word}
+/* 창이 좁을 때(분할 화면 등): 표 너비 설정을 풀고 칸이 글자 단위로 쪼개지지 않게 */
+.doc{container-type:inline-size} @container (max-width:620px){ .doc table,.doc table[data-w]{width:100%!important;table-layout:auto} }
 #ed td.tsel,#ed th.tsel{background:rgba(76,154,255,.2);box-shadow:inset 0 0 0 1px rgba(76,154,255,.7)} #ed.tsel-on{caret-color:transparent} #ed.tsel-on td::selection{background:transparent}
 .tblbar .tb-n{font-size:12px;color:var(--brand);padding:0 6px} .tblbar .tb-sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
 .doc table[data-w="25"]{width:25%} .doc table[data-w="33"]{width:33.33%} .doc table[data-w="50"]{width:50%} .doc table[data-w="66"]{width:66.66%} .doc table[data-w="75"]{width:75%}
