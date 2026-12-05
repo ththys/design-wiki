@@ -970,7 +970,7 @@ function sanitize(html){
         if (cl.contains("tline")) { const e = doc.createElement("div"); e.className = "tline"; e.setAttribute("data-tline", JSON.stringify(parseTlineAttr(n.getAttribute("data-tline")))); out.appendChild(e); return; }
         if (cl.contains("gantt")) { const e = doc.createElement("div"); e.className = "gantt"; e.setAttribute("data-gantt", JSON.stringify(parseGanttAttr(n.getAttribute("data-gantt")))); out.appendChild(e); return; }
         if (cl.contains("toc")) { const e = doc.createElement("div"); e.className = "toc"; out.appendChild(e); return; }
-        if (cl.contains("ptable")) { const e = doc.createElement("div"); e.className = "ptable"; e.setAttribute("data-scope", n.getAttribute("data-scope") === "sub" ? "sub" : "all"); out.appendChild(e); return; }
+        if (cl.contains("ptable")) { const e = doc.createElement("div"); e.className = "ptable"; e.setAttribute("data-scope", n.getAttribute("data-scope") === "sub" ? "sub" : "all"); const rt = n.getAttribute("data-root"); if (rt && /^[\w-]+$/.test(rt)) e.setAttribute("data-root", rt); out.appendChild(e); return; }
         if (cl.contains("lbox")) { const e = doc.createElement("div"); e.className = "lbox"; e.setAttribute("data-labels", cleanLabels(String(n.getAttribute("data-labels") || "").split(",")).join(",")); out.appendChild(e); return; }
         if (cl.contains("ptree")) { const e = doc.createElement("div"); e.className = "ptree"; e.setAttribute("data-scope", n.getAttribute("data-scope") === "sub" ? "sub" : "all"); out.appendChild(e); return; }
         if (cl.contains("include")) { const pg = n.getAttribute("data-page"); if (pg && /^[\w-]+$/.test(pg)) { const e = doc.createElement("div"); e.className = "include"; e.setAttribute("data-page", pg); out.appendChild(e); } return; }
@@ -1058,7 +1058,7 @@ function renderExtras(root, curId, depth){
   root.querySelectorAll("div.tline:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountTline(x, parseTlineAttr(x.getAttribute("data-tline"))); });
   root.querySelectorAll("table").forEach(makeSortable); markDue(root);
   if (depth > 0) { root.querySelectorAll("div.toc,div.ptree,div.ptable,div.lbox").forEach(b => b.remove()); return; }
-  root.querySelectorAll("div.ptable").forEach(b => { b.innerHTML = ptableHTML(b.getAttribute("data-scope") === "sub" ? curId : null, curId); const t = b.querySelector("table"); if (t) makeSortable(t);
+  root.querySelectorAll("div.ptable").forEach(b => { const rt = b.getAttribute("data-root"); b.innerHTML = ptableHTML(rt && byId(rt) ? rt : b.getAttribute("data-scope") === "sub" ? curId : null, curId); const t = b.querySelector("table"); if (t) makeSortable(t);
     const q = b.querySelector("input"); if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); b.querySelectorAll("tbody tr").forEach(r => r.hidden = !!v && !r.textContent.toLowerCase().includes(v)); }; });
   root.querySelectorAll("div.lbox").forEach(b => b.innerHTML = lboxHTML(cleanLabels(String(b.getAttribute("data-labels") || "").split(","))));
   root.querySelectorAll("div.ptree").forEach(b => b.innerHTML = ptreeHTML(b.getAttribute("data-scope") === "sub" ? curId : null, curId));
@@ -1171,7 +1171,7 @@ function prepEditor(root){
   if (root === ed || (root && root.classList && root.classList.contains("rbox"))) wrapStrayMedia(root);
   root.querySelectorAll("span.ifig").forEach(x => x.contentEditable = "false");
   root.querySelectorAll("div.toc").forEach(x => x.textContent = "목차 — 보기 화면에서 이 페이지의 제목들이 여기에 나와요");
-  root.querySelectorAll("div.ptable").forEach(x => x.textContent = "📋 페이지 표 (" + (x.getAttribute("data-scope") === "sub" ? "이 페이지 아래" : "전체") + ") — 보기 화면에서 시스템명·라벨·작업 상태 표가 나와요");
+  root.querySelectorAll("div.ptable").forEach(x => x.textContent = "📋 페이지 표 (" + (x.getAttribute("data-root") && byId(x.getAttribute("data-root")) ? (byId(x.getAttribute("data-root")).title || "제목 없음") + " 아래" : x.getAttribute("data-scope") === "sub" ? "이 페이지 아래" : "전체") + ") — 보기 화면에서 시스템명·라벨·작업 상태 표가 나와요");
   root.querySelectorAll("div.lbox").forEach(x => { const L = cleanLabels(String(x.getAttribute("data-labels") || "").split(",")); x.textContent = "🏷 라벨 모아보기 (" + (L.length ? L.join(", ") : "모든 라벨") + ") — 보기 화면에서 라벨별 페이지 목록이 나와요"; });
   root.querySelectorAll("div.ptree").forEach(x => x.textContent = "📂 페이지 트리 (" + (x.getAttribute("data-scope") === "sub" ? "이 페이지 아래" : "전체") + ") — 보기 화면에서 페이지 목록이 트리로 나와요");
   root.querySelectorAll("div.include").forEach(x => { const t = byId(x.dataset.page); x.textContent = "📄 페이지 불러오기: " + (t ? (t.title || "제목 없음") : "지워진 페이지") + " — 보기 화면에서 그 페이지 내용이 여기에 나와요"; });
@@ -3624,7 +3624,7 @@ function ptableHTML(rootId, curId){
   const rows = []; const rec = (pid, d) => { if (d > 15) return; kids(pid).forEach(p => { rows.push([p, d]); rec(p.id, d + 1); }); }; rec(rootId, 0);
   if (!rows.length) return `<small style="color:var(--muted)">${rootId ? "하위 페이지가 없어요" : "페이지가 없어요"}</small>`;
   const base = rootId ? pathOf(byId(rootId)).length : 0;
-  return `<div class="pt-bar"><span class="pt-hd">📋 페이지 표 — ${rootId ? "이 페이지 아래" : "전체"} (${rows.length}개)</span><input placeholder="찾기 (이름·라벨·상태)"></div>
+  return `<div class="pt-bar"><span class="pt-hd">📋 페이지 표 — ${rootId ? (rootId === curId ? "이 페이지 아래" : esc(byId(rootId).title || "제목 없음") + " 아래") : "전체"} (${rows.length}개)</span><input placeholder="찾기 (이름·라벨·상태)"></div>
     <table><thead><tr><th>시스템명</th><th>위치</th><th>라벨</th><th>작업 상태</th><th>마지막 수정</th><th>버전</th></tr></thead><tbody>${rows.map(([p]) => { const st = pageStatus(p);
       return `<tr${p.id === curId ? ' class="cur"' : ""}><td><a href="#/p/${esc(p.id)}">${esc(p.title || "제목 없음")}</a></td><td><small>${esc(pathOf(p).slice(base, -1).map(x => x.title || "제목 없음").join(" / "))}</small></td>
         <td>${(p.labels || []).map(l => lblChip(l)).join("")}</td><td>${st ? `<span class="status ${esc(st.c)}">${esc(st.t)}</span>` : ""}</td>
