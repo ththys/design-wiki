@@ -539,8 +539,8 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .tl-st.win .tl-hb{background:repeating-linear-gradient(135deg,rgba(255,255,255,.45) 0 3px,transparent 3px 7px)}
 .tl-k.hb{color:var(--sub)} .tl-inb{font-style:normal;font-size:11px;padding:1px 6px;border-radius:8px;background:var(--hover);color:var(--sub)}
 .tl-st span{position:relative;display:block;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
-.tl-nt{position:absolute;top:0;bottom:0;width:0;cursor:pointer} .tl-nt i{position:absolute;left:-6px;top:9px;width:12px;height:12px;background:var(--tc,#8270db);transform:rotate(45deg);border-radius:2px}
-.tl-nt span{position:absolute;left:9px;top:7px;font-size:11px;white-space:nowrap;color:var(--sub);font-weight:600}
+.tl-nt{position:absolute;top:0;bottom:0;width:0;cursor:pointer;z-index:5} /* 노티파이는 스테이트 막대보다 항상 위 */ .tl-nt i{position:absolute;left:-6px;top:9px;width:12px;height:12px;background:var(--tc,#8270db);transform:rotate(45deg);border-radius:2px}
+.tl-nt span{position:absolute;left:9px;top:7px;font-size:11px;white-space:nowrap;color:var(--sub);font-weight:600;background:color-mix(in srgb,var(--panel) 85%,transparent);padding:0 4px;border-radius:3px;pointer-events:none}
 .tl-st.on{box-shadow:0 0 0 2px var(--tc,#8590a2)} .tl-st.win{background:var(--tc,#8590a2)} .tl-st.win span{color:#fff}
 .tl-nt.on i{box-shadow:0 0 0 3px color-mix(in srgb,var(--tc,#8270db) 40%,transparent)} .tl-nt.on span{color:var(--ink)}
 .tl-st.c-orange,.tl-nt.c-orange{--tc:#e2611b} .tl-st.c-blue,.tl-nt.c-blue{--tc:#1d7afc} .tl-st.c-green,.tl-nt.c-green{--tc:#22a06b} .tl-st.c-yellow,.tl-nt.c-yellow{--tc:#e2b203} .tl-st.c-red,.tl-nt.c-red{--tc:#e2483d} .tl-st.c-purple,.tl-nt.c-purple{--tc:#8270db} .tl-st.c-grey,.tl-nt.c-grey{--tc:#8590a2}
