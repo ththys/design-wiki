@@ -1254,6 +1254,13 @@ function blockAuto(){ /* 줄 맨 앞: ## , * , 1. , > , ``` , --- , [] , <> + �
   let b = n.parentElement.closest("p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,figure,div");
   if (!b) return false;
   if (b.tagName === "DIV") { b = wrapP(n); caretTo(n, o); }
+  if (b.tagName === "LI" && !n.parentElement.closest("code,a")) { /* 목록 칸 맨 앞 "1. " → 그 목록을 번호 목록으로, "- "·"* " → 글머리 목록으로 */
+    const r0 = document.createRange(); r0.setStart(b, 0); r0.setEnd(n, o); const pre = r0.toString().replace(/ /g, " ").replace(/​/g, "");
+    const want = /^1\. $/.test(pre) ? "OL" : /^[-*+] $/.test(pre) ? "UL" : null, list = b.parentNode;
+    if (want && list && /^(UL|OL)$/.test(list.tagName) && !list.matches("ul.check,ul.decision") && list.tagName !== want) {
+      snapNow(n, o); r0.deleteContents(); const nl = document.createElement(want); [...list.attributes].forEach(a => nl.setAttribute(a.name, a.value));
+      while (list.firstChild) nl.appendChild(list.firstChild); list.replaceWith(nl);
+      if (n.isConnected && b.contains(n)) caretTo(n, 0); else caretIn(b); return true; } }
   if (((b.tagName === "LI" && !b.parentNode.matches("ul.check,ul.decision")) || /^T[DH]$/.test(b.tagName) || (b.tagName === "P" && b.closest("td,th"))) && !n.parentElement.closest("code,a")) { /* 목록 줄·표 칸에서 [] + 띄어쓰기 → 그 자리에 체크 상자 */
     const tail = n.data.slice(Math.max(0, o - 4), o).replace(/\u00a0/g, " "), rr = document.createRange(); rr.setStart(b, 0); rr.setEnd(n, o);
     const atStart = /^\[\] $/.test(rr.toString().replace(/\u00a0/g, " ").replace(/\u200b/g, ""));
