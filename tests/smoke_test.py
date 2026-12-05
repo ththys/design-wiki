@@ -1024,6 +1024,12 @@ with sync_playwright() as p:
     pg.click("#edCancel"); pg.wait_for_timeout(100)
     if pg.locator("#askOk").count(): pg.click("#askOk"); pg.wait_for_timeout(200)
 
+    # 페이지 링크 글이 페이지 이름 따라가기 (직접 고친 글은 그대로)
+    out = pg.evaluate("""(() => { const t = pages[0]; const d = document.createElement('div');
+      d.innerHTML = `<p><a data-page="${t.id}" class="plink">옛이름</a><a data-page="${t.id}" class="plink" data-t="옛이름">옛이름</a><a data-page="${t.id}" class="plink" data-t="옛이름">고친 글</a></p>`;
+      fixLinks(d); return [t.title || '제목 없음', ...[...d.querySelectorAll('a')].map(a => a.textContent)]; })()""")
+    check("페이지 링크 글: 이름 바뀌면 따라감·고친 글은 유지", out[1] == out[0] and out[2] == out[0] and out[3] == "고친 글", str(out))
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

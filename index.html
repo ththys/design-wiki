@@ -946,7 +946,7 @@ function sanitize(html){
       if (t === "MARK" && n.classList) { const hc = [...n.classList].find(c => /^hl-[gpbov]$/.test(c)); if (hc) e.className = hc; }
       if (t === "A") {
         const pg = n.getAttribute("data-page"), h = n.getAttribute("href") || "";
-        if (pg && /^[\w-]+$/.test(pg)) { e.setAttribute("data-page", pg); e.setAttribute("href", "#/p/" + pg); e.className = "plink"; }
+        if (pg && /^[\w-]+$/.test(pg)) { e.setAttribute("data-page", pg); e.setAttribute("href", "#/p/" + pg); e.className = "plink"; const dt = n.getAttribute("data-t"); if (dt !== null) e.setAttribute("data-t", dt.slice(0, 300)); }
         else if (/^(https?:|mailto:)/i.test(h)) { e.setAttribute("href", h); e.setAttribute("target", "_blank"); e.setAttribute("rel", "noopener"); }
         else { walk(n, out); return; }
       }
@@ -3379,7 +3379,11 @@ function crumbsHTML(p, extra){
   return `<div class="crumbs"><a href="#/">${esc(SPACE)}</a>${pathOf(p).slice(0, -1).map(x => `<span class="sep">/</span><a href="#/p/${esc(x.id)}">${esc(x.title || "제목 없음")}</a>`).join("")}${extra ? `<span class="sep">/</span><span>${esc(extra)}</span>` : ""}</div>`;
 }
 function fixLinks(root){
-  root.querySelectorAll("a[data-page]").forEach(a => { const t = byId(a.dataset.page); a.classList.toggle("broken", !t); if (t && a.textContent.trim() === "") a.textContent = t.title; a.title = t ? (t.title || "") : "지워진 페이지"; });
+  root.querySelectorAll("a[data-page]").forEach(a => { const t = byId(a.dataset.page); a.classList.toggle("broken", !t);
+    /* 페이지 링크 글 = 그 페이지 이름 따라가기. 넣을 때 이름(data-t)과 글이 같을 때만 — 글을 직접 고친 링크는 그대로 둠 (data-t 없는 예전 링크는 따라감) */
+    if (t) { const nm = t.title || "제목 없음", cur = a.textContent.trim(), at = a.getAttribute("data-t");
+      if (!cur || at === null || cur === at.trim()) { if (cur !== nm) a.textContent = nm; a.setAttribute("data-t", nm); } }
+    a.title = t ? (t.title || "") : "지워진 페이지"; });
   root.querySelectorAll("video").forEach(v => { v.muted = true; v.loop = true; v.playsInline = true; });
 }
 function showPage(id){
@@ -3852,7 +3856,7 @@ function choosePick(i){
   if (st.kind === "page") {
     const s = getSelection(), r = document.createRange(); r.setStartBefore(st.anchor); r.setEnd(s.anchorNode, s.anchorOffset); r.deleteContents();
     if (st.mode === "include") { closePicker(); const x = document.createElement("div"); x.className = "include"; x.dataset.page = it.id; s.removeAllRanges(); s.addRange(r); saveSel(); insertBlock(x); prepEditor(ed); return; }
-    const a = document.createElement("a"); a.className = "plink"; a.dataset.page = it.id; a.href = "#/p/" + it.id; a.textContent = it.label; r.insertNode(a);
+    const a = document.createElement("a"); a.className = "plink"; a.dataset.page = it.id; a.href = "#/p/" + it.id; a.textContent = it.label; a.setAttribute("data-t", it.label); r.insertNode(a);
     const sp = document.createTextNode(" "); a.after(sp); const r2 = document.createRange(); r2.setStartAfter(sp); r2.collapse(true); s.removeAllRanges(); s.addRange(r2);
     closePicker(); return;
   }
