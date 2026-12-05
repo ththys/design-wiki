@@ -526,6 +526,7 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .tl-row.drop{background:color-mix(in srgb,var(--brand) 14%,transparent)}
 .tl-row.cur{background:color-mix(in srgb,var(--brand) 7%,transparent)}
 .tl-snapw{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--sub);margin-right:6px} .tl-snapw select{height:26px;font-size:12px;padding:1px 4px}
+.tl-wclip{overflow:hidden} .tl-wi{position:relative} .tl-seg+.tl-seg{border-top:2px solid var(--line)} .tl-seg{overflow:hidden}
 .tl-guide{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--brand);z-index:6;pointer-events:none;box-shadow:0 0 6px color-mix(in srgb,var(--brand) 60%,transparent)}
 .tl-ghost{opacity:.65;pointer-events:none;outline:2px dashed var(--brand);outline-offset:1px} .tl-nt.tl-ghost{outline:0} .tl-nt.tl-ghost i{outline:2px dashed var(--brand);outline-offset:2px}
 .tl-moving{opacity:.3}
@@ -2183,6 +2184,7 @@ function cleanTline(d){
   if (Array.isArray(d.tracks)) { const seen = new Set(); /* 빈 트랙도 남기기 + 트랙 순서 (편집 창의 + 트랙·위로/아래로) */
     const tr = d.tracks.slice(0, 100).map(x => x && { g: fstr(x.g, 40), t: fstr(x.t, 40) }).filter(x => { if (!x || !x.t) return false; const k = x.g + "\u0001" + x.t; if (seen.has(k)) return false; seen.add(k); return true; });
     if (tr.length) o.tracks = tr; }
+  if (d.wrap) o.wrap = true; /* 보기 화면: 길면 줄바꿈(아래 줄로 이어서) */
   return o;
 }
 const parseTlineAttr = s => { try { return cleanTline(JSON.parse(s || "{}")); } catch { return cleanTline({}); } };
@@ -2200,19 +2202,21 @@ const tlSnap = () => { const v = parseFloat(localStorage.getItem("wiki-tl-snap")
 function mountTline(el, data, opt){
   opt = opt || {}; el.classList.add("tl");
   const st = opt.st || {}; if (st.t == null) Object.assign(st, { t: 0, zoom: 1, flow: !!opt.flow }); if (st.play) { cancelAnimationFrame(st.play.raf); st.play = null; }
-  const E = opt.edit; if (E) el.classList.add("ed");
+  const E = opt.edit; if (E) el.classList.add("ed"); if (st.wrap == null) st.wrap = !E && !!data.wrap;
   const { groups, tracks } = tlineTracks(data), maxT0 = Math.max(1, ...data.items.map(i => (i.e != null ? i.e : i.s || 0) + .2));
   const maxT = E ? (st.maxT = Math.max(st.maxT || 0, maxT0 + 1)) : maxT0; /* 편집 중엔 오른쪽에 1초 여유 + 눈금 크기 고정 (끌 때마다 줄었다 늘었다 안 하게) */
   if (!tracks.length) { el.innerHTML = `<div class="gt-empty">빈 타임라인이에요. 편집에서 스테이트·노티파이를 넣어 보세요</div>`; return; }
   const RH = 30, GH = 24;
   const draw = () => {
-    const avail = Math.max(300, (el.clientWidth || 800) - 200), base = E && st.base ? st.base : Math.max(40, Math.min(800, avail / maxT)), pps = base * st.zoom, W = Math.ceil(maxT * pps) + 20;
+    const avail = Math.max(300, (el.clientWidth || 800) - 200), base = E && st.base ? st.base : st.wrap ? Math.max(160, avail / maxT) : Math.max(40, Math.min(800, avail / maxT)), pps = base * st.zoom, W = Math.ceil(maxT * pps) + 20;
+    const segW = Math.max(200, avail - 10), segT = segW / pps, nseg = st.wrap && !E ? Math.max(1, Math.ceil((maxT - 1e-6) / segT)) : 1; /* 줄바꿈: 한 줄에 segT초씩 */
     const steps = [.05, .1, .25, .5, 1, 2, 5, 10, 30, 60], step = steps.find(x => x * pps >= 56) || 60;
     let ticks = ""; for (let v = 0; v <= maxT + 1e-9; v = Math.round((v + step) * 1000) / 1000) ticks += `<div class="tl-tk" style="left:${v * pps}px">${tfmt(v)}</div>`;
     let y = 0, left = "", rows = "";
     groups.forEach(g => { if (g.name) { left += `<div class="tl-gh" data-g="${esc(g.name)}" style="height:${GH}px"${E ? ' title="눌러서 묶음 이름 바꾸기"' : ""}>${esc(g.name)}</div>`; rows += `<div class="tl-grow" style="top:${y}px;height:${GH}px"></div>`; y += GH; }
       g.tracks.forEach(tr => { left += `<div class="tl-tn" data-tr="${tr.rank}" style="height:${RH}px" title="${E ? "눌러서 이름·묶음·순서 · " : ""}위에 있을수록 우선"><span class="tl-rk">${tr.rank + 1}</span><span>${esc(tr.name)}</span></div>`;
-        rows += `<div class="tl-row" data-tr="${tr.rank}" style="top:${y}px;height:${RH}px">${tr.items.map(i => { const tip = esc(`${i.n || tr.name} · ${tfmt(i.s)}${i.e != null ? " ~ " + tfmt(i.e) : " (노티파이)"}${i.bi ? ` · 앞 빗금 ${tfmt(i.bi)}` : ""}${i.bo ? ` · 뒤 빗금 ${tfmt(i.bo)}` : ""}${i.note ? "\n" + i.note : ""}`);
+        const isCur = E && st.cur && (st.cur.g || "") === (tr.g || "") && st.cur.t === tr.name;
+        rows += `<div class="tl-row${isCur ? " cur" : ""}" data-tr="${tr.rank}" style="top:${y}px;height:${RH}px">${tr.items.map(i => { const tip = esc(`${i.n || tr.name} · ${tfmt(i.s)}${i.e != null ? " ~ " + tfmt(i.e) : " (노티파이)"}${i.bi ? ` · 앞 빗금 ${tfmt(i.bi)}` : ""}${i.bo ? ` · 뒤 빗금 ${tfmt(i.bo)}` : ""}${i.note ? "\n" + i.note : ""}`);
           const hat = (i.bi ? `<b class="tl-hb" style="left:0;width:${i.bi * pps}px"></b>` : "") + (i.bo ? `<b class="tl-hb" style="right:0;width:${i.bo * pps}px"></b>` : "");
           const sl = E && (st.sel === i.id || (st.multi && st.multi.has(i.id))) ? " sel" : "";
           return i.e != null ? `<div class="tl-st${i.c ? " c-" + i.c : ""}${sl}" data-ti="${esc(i.id)}" style="left:${i.s * pps}px;width:${Math.max(4, (i.e - i.s) * pps)}px" title="${tip}">${hat}<span>${esc(i.n || tr.name)}</span>${E ? `<i class="tl-hl"></i><i class="tl-hr"></i>` : ""}</div>`
@@ -2221,9 +2225,12 @@ function mountTline(el, data, opt){
     el.innerHTML = `<div class="fc-bar">${data.title ? `<b>${esc(data.title)}</b>` : ""}<span class="grow"></span>
         ${E ? `<label class="tl-snapw" title="끌거나 넣을 때 맞춰지는 시간 간격 (Shift 누르면 0.01초)">스냅 <select data-tsnap>${TL_SNAPS.map(([v, l]) => `<option value="${v}"${v === tlSnap() ? " selected" : ""}>${l}</option>`).join("")}</select></label>` : ""}
         <button type="button" data-tb="play" title="처음부터 실제 시간대로 흘려 보기">${st.play ? "⏸ 멈춤" : "▶ 재생"}</button><button type="button" data-tb="flow" class="${st.flow ? "on" : ""}" title="일어나는 순서대로 글로 보기">☰ 흐름</button>
+        ${E ? "" : `<button type="button" data-tb="wrap" class="${st.wrap ? "on" : ""}" title="${st.wrap ? "가로로 길게(옆으로 넘기기)로 보기" : "길면 아래 줄로 이어서 보기"}">${st.wrap ? "↵ 줄바꿈" : "↔ 가로"}</button>`}
         <button type="button" data-tb="out" title="작게">−</button><button type="button" data-tb="in" title="크게">+</button></div>
-      <div class="tl-body"><div class="tl-left"><div class="tl-lh">트랙 <small>위가 우선</small></div>${left}</div>
-        <div class="tl-right"><div class="tl-w" style="width:${W}px"><div class="tl-ruler">${ticks}</div><div class="tl-rows" style="height:${y}px;background-size:${step * pps}px 100%">${rows}</div><div class="tl-head"><b></b></div></div></div></div>
+      ${nseg > 1 || (st.wrap && !E) ? Array.from({ length: nseg }, (_, k) => `<div class="tl-body tl-seg"><div class="tl-left"><div class="tl-lh">트랙 <small>${tfmt(k * segT)} ~</small></div>${left}</div>
+        <div class="tl-right"><div class="tl-w tl-wclip" style="width:${segW}px"><div class="tl-wi" style="left:${-k * segT * pps}px;width:${W}px"><div class="tl-ruler">${ticks}</div><div class="tl-rows" style="height:${y}px;background-size:${step * pps}px 100%">${rows}</div><div class="tl-head"><b></b></div></div></div></div></div>`).join("")
+      : `<div class="tl-body"><div class="tl-left"><div class="tl-lh">트랙 <small>위가 우선</small></div>${left}</div>
+        <div class="tl-right"><div class="tl-w" style="width:${W}px"><div class="tl-ruler">${ticks}</div><div class="tl-rows" style="height:${y}px;background-size:${step * pps}px 100%">${rows}</div><div class="tl-head"><b></b></div></div></div></div>`}
       <div class="tl-now"></div>${st.flow ? `<div class="tl-flow">${flowList()}</div>` : ""}`;
     st.pps = pps; if (E) st.base = base; const nb = el.querySelector(".tl-body"); if (nb && (st.sl || st.stp)) { nb.scrollLeft = st.sl || 0; nb.scrollTop = st.stp || 0; } paintT();
   };
@@ -2235,7 +2242,7 @@ function mountTline(el, data, opt){
       else ev.push({ t: i.s, k: 2, h: `<b class="tl-k nt">◆ 노티파이</b> ${esc(i.n)} <small>${where}</small>` }); });
     ev.sort((a, b) => a.t - b.t || a.k - b.k);
     return ev.map(x => `<div class="tl-ev" data-tt="${x.t}"><span class="tl-evt">${tfmt(x.t)}</span>${x.h}</div>`).join(""); };
-  const paintT = () => { const t = st.t, pps = st.pps; if (!pps) return; const hd = el.querySelector(".tl-head"); if (hd) { hd.style.left = t * pps + "px"; hd.querySelector("b").textContent = tfmt(t); }
+  const paintT = () => { const t = st.t, pps = st.pps; if (!pps) return; el.querySelectorAll(".tl-head").forEach(hd => { hd.style.left = t * pps + "px"; hd.querySelector("b").textContent = tfmt(t); }); { /* 줄바꿈이면 줄마다 재생선 (줄 밖은 잘려서 안 보임) */ }
     const act = tracks.map(tr => ({ tr, it: tr.items.find(i => i.e != null && i.s <= t && t < i.e) })).filter(x => x.it), win = act[0];
     const nts = data.items.filter(i => i.e == null && i.s != null && Math.abs(i.s - t) <= Math.max(.03, 6 / pps));
     el.querySelectorAll("[data-ti]").forEach(b => { const id = b.dataset.ti; b.classList.toggle("on", act.some(x => x.it.id === id) || nts.some(i => i.id === id)); b.classList.toggle("win", !!win && win.it.id === id); });
@@ -2248,13 +2255,13 @@ function mountTline(el, data, opt){
     if (b) { const k = b.dataset.tb;
       if (k === "play") { if (st.play) return stop(); if (st.t >= maxT - .01) st.t = 0; const t0 = performance.now() - st.t * 1000; b.textContent = "⏸ 멈춤";
         const tick = now => { const v = (now - t0) / 1000; if (v >= maxT) { setT(maxT); stop(); return; } setT(v); st.play.raf = requestAnimationFrame(tick); }; st.play = { raf: requestAnimationFrame(tick) }; return; }
-      if (k === "flow") { st.flow = !st.flow; draw(); return; } if (k === "in") st.zoom = Math.min(8, st.zoom * 1.4); if (k === "out") st.zoom = Math.max(.3, st.zoom / 1.4); draw(); return; }
+      if (k === "flow") { st.flow = !st.flow; draw(); return; } if (k === "wrap") { st.wrap = !st.wrap; draw(); return; } if (k === "in") st.zoom = Math.min(8, st.zoom * 1.4); if (k === "out") st.zoom = Math.max(.3, st.zoom / 1.4); draw(); return; }
     const ev = e.target.closest(".tl-ev"); if (ev) { stop(); setT(+ev.dataset.tt + 1e-4); return; }
     const it = e.target.closest("[data-ti]"); if (it) { const i = data.items.find(x => x.id === it.dataset.ti); if (i) { stop(); setT(i.s + 1e-4); } } });
   if (E) el.addEventListener("change", e => { const sl = e.target.closest("[data-tsnap]"); if (sl) { localStorage.setItem("wiki-tl-snap", sl.value); toast("스냅: " + (TL_SNAPS.find(x => String(x[0]) === sl.value) || [0, ""])[1]); } });
   if (E) wireTlineEdit(el, data, tracks, st, E, { stop, setT, snapQ: ev => ev.shiftKey ? .01 : tlSnap() });
   el.addEventListener("pointerdown", e => { const w = e.target.closest(".tl-w"); if (!w || e.target.closest("[data-ti]") || e.button) return; if (el.closest("#ed")) return; e.preventDefault(); stop();
-    const at = ev => setT((ev.clientX - w.getBoundingClientRect().left) / st.pps); at(e);
+    const at = ev => setT((ev.clientX - (w.querySelector(".tl-wi") || w).getBoundingClientRect().left) / st.pps); at(e);
     const mv = ev => at(ev), up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); }; addEventListener("pointermove", mv); addEventListener("pointerup", up); });
   draw();
 }
@@ -2298,13 +2305,13 @@ function wireTlineEdit(el, data, tracks, st, E, h){
     const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); tip.remove(); gd.hide(); b.classList.remove("tl-moving"); el.classList.remove("drag");
       if (!moved && multi) { E.toggle(i.id); return; } /* Ctrl+클릭 = 여러 개 고르기 */
       st.sel = i.id; st.multi = null;
-      if (!moved) { el.querySelectorAll("[data-ti]").forEach(n => n.classList.toggle("sel", n.dataset.ti === i.id)); h.setT(i.s + 1e-4); E.select(i.id); return; }
+      if (!moved) { el.querySelectorAll(".tl-row.cur").forEach(r => r.classList.remove("cur")); const rw = b.closest(".tl-row"); if (rw) rw.classList.add("cur"); el.querySelectorAll("[data-ti]").forEach(n => n.classList.toggle("sel", n.dataset.ti === i.id)); h.setT(i.s + 1e-4); E.select(i.id); return; }
       const patch = { s: ns }; if (ne != null) patch.e = ne; if (trk) { patch.g = trk.g || ""; patch.t = trk.name; } E.change(i.id, patch); };
     addEventListener("pointermove", mv); addEventListener("pointerup", up); }, true);
   el.addEventListener("dblclick", e => { const b = e.target.closest("[data-ti]"); if (b && el.contains(b)) { E.item(b.dataset.ti, b.getBoundingClientRect()); return; }
     const row = e.target.closest(".tl-row"); if (!row || !el.contains(row)) return; const tr = tracks[+row.dataset.tr]; if (tr) E.empty(tr, snap((e.clientX - row.getBoundingClientRect().left) / st.pps, e), e.clientX, e.clientY); });
   el.addEventListener("click", e => {
-    const tn = e.target.closest(".tl-tn"); if (tn && el.contains(tn)) { const tr = tracks[+tn.dataset.tr]; if (tr) E.track(tr, tn.getBoundingClientRect()); return; }
+    const tn = e.target.closest(".tl-tn"); if (tn && el.contains(tn)) { const tr = tracks[+tn.dataset.tr]; if (tr) { el.querySelectorAll(".tl-row.cur").forEach(r => r.classList.toggle("cur", r.dataset.tr === tn.dataset.tr)); el.querySelectorAll(`.tl-row[data-tr="${tn.dataset.tr}"]`).forEach(r => r.classList.add("cur")); E.track(tr, tn.getBoundingClientRect()); } return; }
     const gh = e.target.closest(".tl-gh"); if (gh && el.contains(gh)) E.group(gh.dataset.g || "", gh.getBoundingClientRect()); });
 }
 function prepTlineBlock(x){
@@ -2316,7 +2323,7 @@ let tlClip = null; /* 타임라인 막대 복사본 (편집 창을 닫아도 남
 function openTlineEditor(block, isNew){
   let data = parseTlineAttr(block.getAttribute("data-tline")); let dirty = false;
   if (!data.items.length && !(data.tracks || []).length) data.tracks = [{ g: "", t: "트랙 1" }];
-  modal(`<header class="fe-hd"><h2>타임라인 편집</h2><div class="fe-tools"><input id="tlTitle" placeholder="제목 (선택)" value="${esc(data.title)}" style="width:220px"></div><span class="grow"></span><button class="btn subtle" data-te="cancel">취소</button><button class="btn primary" data-te="ok">적용</button></header>
+  modal(`<header class="fe-hd"><h2>타임라인 편집</h2><div class="fe-tools"><input id="tlTitle" placeholder="제목 (선택)" value="${esc(data.title)}" style="width:220px"><label class="tl-snapw" title="보기 화면에서 길면 아래 줄로 이어서 보여 주기 (보는 사람이 ↔/↵ 버튼으로 바꿀 수도 있어요)"><input type="checkbox" id="tlWrap"${data.wrap ? " checked" : ""}> 보기 화면 줄바꿈</label></div><span class="grow"></span><button class="btn subtle" data-te="cancel">취소</button><button class="btn primary" data-te="ok">적용</button></header>
     <div class="ge-body tle"><div class="fe-row"><button class="btn sm primary" data-te="trk">+ 트랙</button><button class="btn sm" data-te="dst" style="cursor:grab" title="끌어서 타임라인 줄에 놓기 · 그냥 누르면 트랙 고르기">+ 스테이트 ▾</button><button class="btn sm" data-te="dnt" style="cursor:grab" title="끌어서 타임라인 줄에 놓기 · 그냥 누르면 트랙 고르기">+ 노티파이 ◆ ▾</button><small class="fe-mut"><b>▾ 버튼</b>을 끌어서 줄에 놓기(그 자리에 생김) · 그냥 누르면 트랙 고르기 · <b>줄 빈 곳 클릭</b> = 위치 정하기(재생선) · <b>줄 빈 곳 두 번 클릭</b> = 넣기 메뉴 · <b>막대·◆ 클릭</b> = 고르기 · <b>두 번 클릭</b> = 이름·색·시간·빗금 · <b>Ctrl+클릭</b> = 여러 개 골라 색 한 번에 · <b>F2·Enter</b> = 고른 막대 이름 바로 고치기 · <b>Ctrl+C / Ctrl+V</b> = 복사·붙여 넣기(누른 줄·재생선 위치에) · <b>Ctrl+D</b> = 바로 복제 · <b>끌기</b> = 옮기기(다른 줄로 끌면 트랙 바꿈) · <b>양끝 끌기</b> = 길이 · <b>트랙·묶음 이름 클릭</b> = 이름·묶음·순서 · <b>Delete</b> = 고른 것 지우기 · Shift 끌기 = 0.01초 · 위 트랙일수록 우선</small></div>
     <div class="ge-prev" id="tlPrev" tabindex="-1" style="outline:none"></div>
     <details class="tle-det"><summary>상세 표 — 세밀한 시간·빗금·설명</summary>
@@ -2424,7 +2431,7 @@ function openTlineEditor(block, isNew){
     item: (id, r) => itemPop(id, r.left, r.bottom, true),
     empty: (tr, t, x, y) => { const p = openPop(x, y, `<div class="tp-h">${esc(tr.name)} · ${tfmt(t)}</div><button type="button" class="tp-mi" data-a="st">▬ 스테이트 넣기</button><button type="button" class="tp-mi" data-a="nt">◆ 노티파이 넣기</button>`);
       p.onclick = e => { const a = (e.target.closest("[data-a]") || {}).dataset; if (!a || !a.a) return; closePop(); addAt(tr, t, a.a === "nt"); }; },
-    track: (tr, r) => trackPop({ g: tr.g || "", name: tr.name }, r.left, r.bottom, true),
+    track: (tr, r) => (tst.cur = { g: tr.g || "", t: tr.name }, trackPop({ g: tr.g || "", name: tr.name }, r.left, r.bottom, true)), /* 트랙 이름을 눌러도 붙여 넣기 트랙이 됨 */
     group: (g, r) => groupPop(g, r),
     change: (id, p) => { closePop(); const i = byIdT(id); if (!i) return; i.s = p.s; if (p.e != null) i.e = p.e;
       if ("t" in p) { if (p.g) i.g = p.g; else delete i.g; i.t = p.t; const k = idxT(id); data.items.splice(k, 1); let at = -1; data.items.forEach((x, j) => { if (ikey(x) === ikey(i)) at = j; }); data.items.splice(at >= 0 ? at + 1 : data.items.length, 0, i); }
@@ -2449,6 +2456,7 @@ function openTlineEditor(block, isNew){
     t.trim().split(/\r?\n/).forEach(line => { const c = line.split("\t"); const it = { id: fuid(), g: (c[0] || "").trim(), t: (c[1] || "").trim(), n: (c[2] || "").trim(), note: (c[5] || "").trim() }; const sv = tnum(c[3]), ev = tnum(c[4]), b1 = tnum(c[6]), b2 = tnum(c[7]); if (sv != null) it.s = sv; if (ev != null) it.e = ev; if (b1) it.bi = b1; if (b2) it.bo = b2; data.items.push(it); });
     data.items = data.items.filter(i => i.n || i.t); redraw(); });
   $("#tlTitle").oninput = () => { dirty = true; preview(); };
+  $("#tlWrap").onchange = e => { if (e.target.checked) data.wrap = true; else delete data.wrap; dirty = true; };
   const addRow = note => { const last = data.items[data.items.length - 1], s = last ? (last.e != null ? last.e : (last.s || 0)) : 0; data.items.push(note ? { id: fuid(), g: last ? last.g : "", t: "Notify", n: "", s } : { id: fuid(), g: last ? last.g : "", t: "", n: "", s, e: r3(s + 1) }); redraw(); const ins = tb.querySelectorAll('[data-f="n"]'); ins[ins.length - 1].focus(); };
   m.querySelector(".fe-hd").onclick = e => { const b = e.target.closest("[data-te]"); if (!b) return;
     if (b.dataset.te === "ok") { closePop(); if (!isNew) snapNow(); data.title = $("#tlTitle").value; block.setAttribute("data-tline", JSON.stringify(cleanTline(data))); closeModal(); prepTlineBlock(block); if (ed) ed.focus(); toast("타임라인을 넣었어요 — 페이지를 업데이트해야 저장돼요"); }
