@@ -3679,6 +3679,15 @@ function showPage(id){
   wireComments(id); loadComments(id);
 }
 
+/* Ctrl+S: 플로우·타임라인·간트·옵션 패널 편집 창에서도 = 적용하고 페이지까지 저장 (편집 화면이면 업데이트/게시) */
+document.addEventListener("keydown", e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.code !== "KeyS" && !/^[sSㄴ]$/.test(e.key || ""))) return;
+  const m = $("#scrim .modal"); if (!m || $("#scrim").hidden) return;
+  const ok = m.querySelector('[data-fe="ok"],[data-te="ok"],[data-ge="ok"],[data-oe="ok"]'); if (!ok) return;
+  e.preventDefault(); e.stopPropagation();
+  const sub = m.querySelector('.fe-text [data-t="ok"]'); if (sub) { if (sub.textContent.trim() !== "적용") return; sub.click(); } /* 안쪽 글 편집 상자는 먼저 적용, "버리기" 확인 상자가 떠 있으면 아무것도 안 함 */
+  ok.click(); setTimeout(() => { const sv = $("#edSave"); if (sv && !sv.disabled && !$("#scrim .modal")) sv.click(); }, 60);
+}, true);
 /* ───────── 수정 기록 ───────── */
 async function showHistory(id){
   const p = byId(id); if (!p) return;
