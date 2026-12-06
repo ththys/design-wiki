@@ -190,7 +190,7 @@ body.rzing{cursor:col-resize;user-select:none} body.rzing *{cursor:col-resize!im
 .editor .doc.col-rs,.editor.col-rs,#ed.col-rs,#ed.col-rs td,#ed.col-rs th,body.col-rs-drag,body.col-rs-drag *{cursor:col-resize!important}
 body.col-rs-drag{user-select:none}
 .doc th{background:var(--hover);font-weight:600}
-.doc table[data-sortable] tr:first-child th{cursor:pointer;user-select:none;position:relative;padding-right:22px}
+.doc table[data-sortable] tr:first-child th{cursor:pointer;position:relative;padding-right:22px}
 .doc table[data-sortable] tr:first-child th:hover{background:var(--sel)}
 .doc table[data-sortable] tr:first-child th::after{content:"↕";position:absolute;right:7px;top:8px;font-size:11px;color:var(--muted);opacity:.5}
 .doc table[data-sortable] th.s-asc::after{content:"▲";opacity:1;color:var(--brand)} .doc table[data-sortable] th.s-desc::after{content:"▼";opacity:1;color:var(--brand)}
@@ -2569,7 +2569,7 @@ function sortTable(tbl, ci, dir){ /* dir 1 오름 / -1 내림 / 0 원래대로 *
 function makeSortable(tbl){
   if (tbl.dataset.sortable || tbl.closest(".fc,.gt") || !tblSortable(tbl)) return; tbl.dataset.sortable = "1";
   const hr = headRow(tbl); [...hr.cells].forEach(th => th.title = "눌러서 정렬 (오름차순 → 내림차순 → 원래대로)");
-  hr.addEventListener("click", e => { const th = e.target.closest("th"); if (!th || e.target.closest("a")) return; const ci = [...hr.cells].indexOf(th);
+  hr.addEventListener("click", e => { const th = e.target.closest("th"); if (!th || e.target.closest("a")) return; if (!getSelection().isCollapsed) return; /* 글자를 끌어 고르는 중이면 정렬 안 함 (머리 행도 복사되게) */ const ci = [...hr.cells].indexOf(th);
     const cur = th.classList.contains("s-asc") ? 1 : th.classList.contains("s-desc") ? -1 : 0, next = cur === 0 ? 1 : cur === 1 ? -1 : 0;
     [...hr.cells].forEach(c => c.classList.remove("s-asc", "s-desc")); if (next) th.classList.add(next > 0 ? "s-asc" : "s-desc");
     sortTable(tbl, ci, next); if (next) tbl.dataset.sorted = "1"; else delete tbl.dataset.sorted; });
