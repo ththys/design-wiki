@@ -312,7 +312,10 @@ body.col-rs-drag{user-select:none}
 /* 홈·목록 */
 .hero{background:linear-gradient(120deg,var(--sel),var(--note));border-radius:8px;padding:28px 28px 24px;margin:8px 0 28px}
 .hero h1{margin:0 0 6px;font-size:26px}
-.hero p{margin:0;color:var(--sub)}
+.hero p{margin:0;color:var(--sub)} .hero p.hintro{white-space:pre-wrap;word-break:keep-all}
+.hero.hasb{padding-top:0;overflow:hidden} .hbanner{display:block;width:calc(100% + 56px);height:260px;margin:0 -28px 22px;object-fit:cover;background:var(--hover)}
+.hm-prev{width:100%;height:160px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--hover);display:block;margin:6px 0 8px}
+.hm-none{height:90px;display:grid;place-items:center;color:var(--muted);font-size:13px;border:1px dashed var(--line);border-radius:6px;margin:6px 0 8px}
 .hero .row{display:flex;gap:8px;margin-top:16px}
 .stats{display:flex;gap:24px;margin-top:14px;color:var(--sub);font-size:13px} .stats b{color:var(--ink);font-size:18px;margin-right:4px}
 .sec h3{font-size:15px;margin:0 0 10px}
@@ -842,7 +845,8 @@ let mode = "local", fs = null, auth = null, user = null;
 let allPages = [];              // 휴지통 포함 전부
 let pages = [];                 // 휴지통에 없는 페이지만 (화면은 전부 이걸 씀)
 const TRASH_DAYS = 7;
-function setPages(list){ allPages = list; pages = list.filter(p => !p.trashedAt); paintTrash(); purgeOld(); if (typeof paintQLinks === "function") paintQLinks(); }
+const HOME_ID = "_home"; let homeDoc = {};   /* 홈 배너·소개 글: wiki_pages/_home (트리·검색·목록엔 안 나옴) */
+function setPages(list){ homeDoc = list.find(p => p.id === HOME_ID) || {}; list = list.filter(p => p.id !== HOME_ID); allPages = list; pages = list.filter(p => !p.trashedAt); paintTrash(); purgeOld(); if (typeof paintQLinks === "function") paintQLinks(); }
 // {id,title,html,text,parent,order,links,createdAt,createdBy,updatedAt,updatedBy,version}
 let unsub = null, ready = false;
 let open = new Set(JSON.parse(localStorage.getItem("wiki-open") || "[]"));
@@ -3629,14 +3633,48 @@ function showHome(){
   const roots = kids(null);
   main().innerHTML = `<div class="pagehd"><div class="crumbs"><span>${esc(SPACE)}</span></div></div>
   <div class="content" style="--cw:960px">
-    <div class="hero"><h1>${esc(SPACE)}</h1><p>팀이 함께 쓰는 기획 문서 공간이에요. 왼쪽 트리에서 페이지를 찾거나, 위 검색창(단축키 /)으로 찾아보세요.</p>
+    <div class="hero${homeBanner() ? " hasb" : ""}">${homeBanner() ? `<img class="hbanner" src="${esc(homeBanner())}" alt="" style="object-position:center ${esc(homePos())}">` : ""}<h1>${esc(SPACE)}</h1><p class="hintro">${esc(homeIntro())}</p>
       <div class="stats"><span><b>${pages.length}</b>페이지</span><span><b>${roots.length}</b>최상위</span></div>
-      <div class="row"><button class="btn primary" id="hNew">+ 새 페이지</button></div></div>
+      <div class="row"><button class="btn primary" id="hNew">+ 새 페이지</button><button class="btn" id="hEdit" title="배너 사진·소개 글 바꾸기">✎ 홈 꾸미기</button></div></div>
     ${pages.length ? `<div class="sec"><h3>최근 수정</h3><div class="plist">${recent.map(pageRow).join("")}</div></div>
       <div class="sec"><h3>최상위 페이지</h3><div class="plist">${roots.map(pageRow).join("")}</div></div>`
       : `<div class="empty"><b>첫 페이지를 만들어 보세요</b>회의록, 기획서, 규칙 정리… 무엇이든 페이지로 만들고 트리로 묶을 수 있어요.</div>`}
   </div>`;
-  $("#hNew").onclick = () => goTo("#/new");
+  $("#hNew").onclick = () => goTo("#/new"); $("#hEdit").onclick = editHome;
+}
+/* 🏠 홈 꾸미기: 배너 사진 + 소개 글 (팀원 누구나) */
+const HOME_INTRO = "팀이 함께 쓰는 기획 문서 공간이에요. 왼쪽 트리에서 페이지를 찾거나, 위 검색창(단축키 /)으로 찾아보세요.";
+const okImgUrl = u => /^(https:\/\/|data:image\/)/.test(String(u || "")) ? String(u) : "";
+const homeBanner = () => okImgUrl(homeDoc.banner);
+const homePos = () => ["top", "center", "bottom"].includes(homeDoc.bannerPos) ? homeDoc.bannerPos : "center";
+const homeIntro = () => typeof homeDoc.intro === "string" ? homeDoc.intro : HOME_INTRO;
+function editHome(){
+  let banner = homeBanner(), pos = homePos(), busy = false;
+  modal(`<header><h2>홈 꾸미기</h2></header><div class="mb">
+    <b>배너 사진</b><div id="hmPic"></div>
+    <div class="row" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><label class="btn" style="cursor:pointer">🖼 사진 고르기<input type="file" accept="image/*" id="hmFile" hidden></label>
+      <button class="btn subtle" id="hmDel">사진 빼기</button><span style="flex:1"></span><span style="color:var(--sub);font-size:13px">보이는 부분</span>
+      <select id="hmPos"><option value="top">위</option><option value="center">가운데</option><option value="bottom">아래</option></select></div>
+    <div style="margin-top:16px"><b>소개 글</b></div>
+    <textarea id="hmIntro" rows="4" style="width:100%;margin-top:6px;resize:vertical" placeholder="홈 맨 위에 보일 소개 글">${esc(homeIntro())}</textarea>
+    <small id="hmMsg" style="color:var(--sub)"></small></div>
+    <footer><button class="btn subtle" data-close>취소</button><button class="btn primary" id="hmOk">저장</button></footer>`);
+  const paint = () => { $("#hmPic").innerHTML = banner ? `<img class="hm-prev" src="${esc(banner)}" alt="" style="object-position:center ${esc(pos)}">` : `<div class="hm-none">사진 없음 (색 배경만 보여요)</div>`;
+    $("#hmDel").hidden = !banner; $("#hmPos").disabled = !banner; };
+  $("#hmPos").value = pos; $("#hmPos").onchange = e => { pos = e.target.value; paint(); }; paint();
+  $("#hmDel").onclick = () => { banner = ""; paint(); };
+  $("#hmFile").onchange = async e => { let f = e.target.files[0]; e.target.value = ""; if (!f || busy) return; const msg = $("#hmMsg");
+    f = await cleanImage(f); if (f.size > 10 * 1024 * 1024) { msg.textContent = "너무 커요 (10MB까지)"; return; }
+    busy = true; $("#hmOk").disabled = true;
+    try { if (CLD.length && !FORCE_LOCAL) ({ url: banner } = await cloudUpload(f, p => { msg.textContent = `올리는 중… ${p}%`; }));
+      else { if (f.size > 1.5 * 1024 * 1024) throw new Error("local"); banner = await readURL(f); }
+      msg.textContent = ""; paint();
+    } catch (ex) { msg.textContent = ex.message === "local" ? "이 브라우저 저장 모드에선 작은 사진만 넣을 수 있어요" : "올리지 못했어요. 인터넷 연결을 확인해 주세요"; }
+    busy = false; $("#hmOk") && ($("#hmOk").disabled = false); };
+  $("#hmOk").onclick = async () => { if (busy) return; const intro = $("#hmIntro").value.replace(/\s+$/, "").slice(0, 2000);
+    try { await store.savePage(HOME_ID, { banner: banner || "", bannerPos: pos, intro, updatedAt: Date.now(), updatedBy: me() }); closeModal(); toast("홈을 바꿨어요");
+      if (mode === "cloud") { homeDoc = { ...homeDoc, banner, bannerPos: pos, intro }; if (location.hash === "#/" || !location.hash) showHome(); } }
+    catch (ex) { $("#hmMsg").textContent = errMsg(ex); } };
 }
 /* 🏷 라벨: 페이지마다 여러 개 (페이지 데이터 labels: [글자]) — 몽타주·Task·기본처럼 트리와 다른 기준으로 모아 보기 */
 function cleanLabels(a){ const seen = new Set(); return (a || []).map(x => String(x || "").replace(/[,#]/g, " ").replace(/\s+/g, " ").trim().slice(0, 20)).filter(x => { if (!x || seen.has(x.toLowerCase())) return false; seen.add(x.toLowerCase()); return true; }).slice(0, 10); }
