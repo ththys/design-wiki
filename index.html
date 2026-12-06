@@ -1136,9 +1136,12 @@ function pasteGridInto(cell, g){ /* 칸 하나에서 시작해 표 모양 그대
   snapNow(); const tbl = cell.closest("table"), [r0, c0] = cellPos(cell);
   g.forEach((row, i) => { let tr = tbl.rows[r0 + i]; if (!tr) { tr = document.createElement("tr"); const n = tbl.rows[tbl.rows.length - 1].cells.length; for (let k = 0; k < n; k++) tr.insertAdjacentHTML("beforeend", "<td><br></td>"); tbl.querySelector("tbody").appendChild(tr); }
     row.forEach((v, j) => { let c = tr.cells[c0 + j]; if (!c) { [...tbl.rows].forEach(r => { while (r.cells.length <= c0 + j) r.insertAdjacentHTML("beforeend", r.parentNode.tagName === "THEAD" || r.cells[0] && r.cells[0].tagName === "TH" && r === tbl.rows[0] ? "<th><br></th>" : "<td><br></td>"); }); c = tr.cells[c0 + j]; fixColWidths(tbl); }
-      c.textContent = v; if (!v) c.innerHTML = "<br>"; }); });
-  tsel = { tbl, r0, c0, r1: r0 + g.length - 1, c1: c0 + Math.max(...g.map(r => r.length)) - 1 }; paintTsel(); toast(`표 ${g.length}줄을 칸에 채웠어요`);
+      setCellVal(c, v); }); });
+  prepEditor(tbl); tsel = { tbl, r0, c0, r1: r0 + g.length - 1, c1: c0 + Math.max(...g.map(r => r.length)) - 1 }; paintTsel(); toast(`표 ${g.length}줄을 칸에 채웠어요`);
 }
+/* 붙여 넣을 칸 값: 체크 상자·링크·굵게 같은 서식이 있으면 HTML({h}), 아니면 글자만 (엑셀 표의 잡다한 스타일은 버림) */
+function cellVal(c){ return c.querySelector("span.ick,span.status,span.mention,time,a,b,strong,i,em,s,u,mark,code") ? { h: oneLine(sanitize(c.innerHTML)) } : c.textContent.trim(); }
+function setCellVal(c, v){ if (typeof v === "string") { c.textContent = v; if (!v) c.innerHTML = "<br>"; } else c.innerHTML = v.h || "<br>"; }
 function wireCellSelect(){
   let anchor = null;
   ed.addEventListener("pointerdown", e => { const c = e.target.closest("td,th"); if (e.button) return;
@@ -4075,9 +4078,13 @@ function wireEditor(id, isNew){
     const h = e.clipboardData.getData("text/html"), cellAt = e.target.closest && e.target.closest("td,th"), selCell = (() => { const s = getSelection(); return s.rangeCount ? (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).closest("td,th") : null; })();
     const inCell = tsel ? tselCells()[0] : (selCell && ed.contains(selCell) ? selCell : cellAt);
     if (inCell) { const tp = e.clipboardData.getData("text/plain"); let g = null;
-      if (h && /<table/i.test(h)) { const t = document.createElement("template"); t.innerHTML = h; const tb = t.content.querySelector("table"); if (tb) g = [...tb.rows].map(r => [...r.cells].map(c => c.innerText != null ? c.textContent.trim() : ""));
+      if (h && /<table/i.test(h)) { const t = document.createElement("template"); t.innerHTML = h; const tb = t.content.querySelector("table"); if (tb) g = [...tb.rows].map(r => [...r.cells].map(cellVal));
       } else if (tp && /\t/.test(tp)) g = tp.replace(/\r?\n$/, "").split(/\r?\n/).map(l => l.split("\t"));
-      if (g && (g.length > 1 || g[0].length > 1)) { e.preventDefault(); pasteGridInto(inCell, g); return; } }
+      if (g && (g.length > 1 || g[0].length > 1)) { e.preventDefault(); pasteGridInto(inCell, g); return; }
+      if (g && g.length === 1 && g[0].length === 1) { e.preventDefault(); const v = g[0][0]; /* 칸 하나 복사 → 고른 칸 전부(또는 커서 자리)에 */
+        if (tsel) { snapNow(); tselCells().forEach(c => setCellVal(c, v)); prepEditor(ed); toast(`${tselCells().length}칸에 붙였어요`); }
+        else { snapNow(); document.execCommand("insertHTML", false, typeof v === "string" ? esc(v) : v.h); prepEditor(ed); }
+        return; } }
     if (h) { e.preventDefault(); snapNow(); document.execCommand("insertHTML", false, oneLine(sanitize(h))); fixLinks(ed); wrapStrayMedia(ed); prepEditor(ed); return; }
     const t = e.clipboardData.getData("text/plain");
     if (!e.target.closest("td,th,pre,code")) { const g = dataGrid(t); if (g && g.length >= 2) { e.preventDefault(); snapNow(); document.execCommand("insertHTML", false, sanitize(gridTable(g))); prepEditor(ed); toast(`표로 넣었어요 (${g.length - 1}줄) — 글자 그대로 원하면 Ctrl+Z 뒤 Ctrl+Shift+V`); return; } }
