@@ -364,8 +364,8 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .figbar{position:absolute;z-index:16;display:flex;gap:2px;background:var(--ink);border-radius:4px;padding:3px}
 .figbar button{border:0;background:none;color:var(--bg);font-size:12px;padding:4px 8px;border-radius:3px;cursor:pointer}
 .figbar button:hover,.figbar button.on{background:rgba(255,255,255,.2)}
-.tblbar{position:absolute;z-index:16;display:flex;gap:2px;background:var(--panel);border-radius:4px;box-shadow:var(--shadow);padding:3px}
-.tblbar button{border:0;background:none;font-size:12px;padding:4px 8px;border-radius:3px;cursor:pointer;color:var(--ink)}
+.tblbar{position:absolute;z-index:16;display:flex;flex-wrap:wrap;max-width:calc(100vw - 24px);gap:2px;background:var(--panel);border-radius:4px;box-shadow:var(--shadow);padding:3px}
+.tblbar button{white-space:nowrap;border:0;background:none;font-size:12px;padding:4px 8px;border-radius:3px;cursor:pointer;color:var(--ink)}
 .tblbar button:hover{background:var(--hover)} .tblbar .danger{color:var(--danger)}
 .pick{position:absolute;z-index:40;width:320px;background:var(--panel);border-radius:6px;box-shadow:var(--shadow);padding:6px 0;max-height:300px;overflow:auto}
 .pick .pnone{padding:8px 12px;color:var(--muted);font-size:13px}
@@ -4150,8 +4150,8 @@ function placeTblBar(){
   if (!ed) return; const s = getSelection(); let cell = tsel ? tselCells()[0] : null;
   if (!cell) { if (!s.rangeCount) return; const n = s.anchorNode; cell = n && (n.nodeType === 1 ? n : n.parentElement).closest("td,th"); } if (!cell || !ed.contains(cell)) return;
   const tbl = cell.closest("table"), bar = document.createElement("div"); bar.className = "tblbar";
-  bar.innerHTML = `${tsel && tsel.tbl === tbl ? `<b class="tb-n">${tselCells().length}칸</b><button data-t="mg" title="고른 칸을 하나로">칸 합치기</button><button data-t="clr" title="고른 칸 비우기 (Delete)">비우기</button><span class="tb-sep"></span>` : ""}<button data-t="al" title="칸 글자 정렬 (고른 칸 전부 · 안 골랐으면 이 칸)">≡ 정렬</button><button data-t="st" title="취소선 (고른 칸 전부 · 안 골랐으면 이 칸)"><s>S</s> 취소선</button><button data-t="eq" title="고른 칸의 열 너비를 똑같이 (안 골랐으면 모든 열)">⇔ 열 균등</button><span class="tb-sep"></span><button data-t="w" title="표 너비 (표 오른쪽 끝을 끌어도 돼요)">↔ 너비</button><button data-t="tp" title="행과 열을 맞바꾸기 (첫 열이 머리 행이 돼요)">⤡ 행↔열</button><button data-t="ra">행 추가</button><button data-t="ca">열 추가</button><button data-t="rd">행 삭제</button><button data-t="cd">열 삭제</button><button data-t="hd">머리 행 켜기/끄기</button><button data-t="sa" title="이 열 기준으로 정렬해서 저장 (머리 행은 그대로)">정렬 ↑</button><button data-t="sd" title="이 열 기준 거꾸로 정렬해서 저장">정렬 ↓</button><button data-t="x" class="danger">표 삭제</button>`;
-  document.body.appendChild(bar); const r = tbl.getBoundingClientRect(); bar.style.position = "fixed"; bar.style.left = r.left + "px"; bar.style.top = Math.max(108, r.top - 36) + "px";
+  bar.innerHTML = `${tsel && tsel.tbl === tbl ? `<b class="tb-n">${tselCells().length}칸</b><button data-t="mg" title="고른 칸을 하나로">칸 합치기</button><button data-t="clr" title="고른 칸 비우기 (Delete)">비우기</button><span class="tb-sep"></span>` : ""}<button data-t="al" title="칸 글자 정렬 (고른 칸 전부 · 안 골랐으면 이 칸)">≡ 정렬</button><button data-t="st" title="취소선 (고른 칸 전부 · 안 골랐으면 이 칸)"><s>S</s> 취소선</button><button data-t="eq" title="고른 칸의 열 너비를 똑같이 (안 골랐으면 모든 열)">⇔ 열 균등</button><button data-t="dc" title="고른 열(안 골랐으면 이 열)을 내용째 복사해서 바로 오른쪽에 붙이기">⧉ 열 복제</button><button data-t="dr" title="고른 행(안 골랐으면 이 행)을 내용째 복사해서 바로 아래에 붙이기">⧉ 행 복제</button><span class="tb-sep"></span><button data-t="w" title="표 너비 (표 오른쪽 끝을 끌어도 돼요)">↔ 너비</button><button data-t="tp" title="행과 열을 맞바꾸기 (첫 열이 머리 행이 돼요)">⤡ 행↔열</button><button data-t="ra">행 추가</button><button data-t="ca">열 추가</button><button data-t="rd">행 삭제</button><button data-t="cd">열 삭제</button><button data-t="hd">머리 행 켜기/끄기</button><button data-t="sa" title="이 열 기준으로 정렬해서 저장 (머리 행은 그대로)">정렬 ↑</button><button data-t="sd" title="이 열 기준 거꾸로 정렬해서 저장">정렬 ↓</button><button data-t="x" class="danger">표 삭제</button>`;
+  document.body.appendChild(bar); const r = tbl.getBoundingClientRect(); bar.style.position = "fixed"; bar.style.left = r.left + "px"; bar.style.top = Math.max(108, r.top - bar.offsetHeight - 4) + "px"; /* 두 줄로 접혀도 표를 안 가리게 */
   bar.addEventListener("mousedown", e => e.preventDefault());
   bar.onclick = e => { const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.t === "mg") { tselMerge(); placeTblBar(); return; }
@@ -4173,6 +4173,15 @@ function placeTblBar(){
           (blocks.length ? blocks : [c]).forEach(bk => { const sx = document.createElement("s"); [...bk.childNodes].filter(x => !(x.nodeType === 1 && /^(UL|OL|P|DIV|TABLE)$/.test(x.tagName))).forEach(x => sx.appendChild(x)); if (sx.childNodes.length) bk.prepend(sx); }); }
         else c.querySelectorAll("s,strike,del").forEach(x => x.replaceWith(...x.childNodes)); });
       sel.removeAllRanges(); placeTblBar(); return; }
+    if (b.dataset.t === "dc" || b.dataset.t === "dr") { if ([...tbl.querySelectorAll("td,th")].some(c => c.rowSpan > 1 || c.colSpan > 1)) { toast("합친 칸이 있는 표는 복제할 수 없어요"); return; }
+      const has = tsel && tsel.tbl === tbl && tselCells().length, [cr, cc] = cellPos(cell); snapNow();
+      if (b.dataset.t === "dc") { const a = has ? Math.min(tsel.c0, tsel.c1) : cc, z = has ? Math.max(tsel.c0, tsel.c1) : cc;
+        [...tbl.rows].forEach(r => { const src = [...r.cells].slice(a, z + 1), at = r.cells[z]; if (!at) return; src.map(c => c.cloneNode(true)).reverse().forEach(c => { c.classList.remove("tsel"); c.removeAttribute("width"); at.after(c); }); });
+        fixColWidths(tbl); tsel = { tbl, r0: 0, c0: z + 1, r1: tbl.rows.length - 1, c1: z + 1 + (z - a) }; paintTsel(); toast(`${z - a + 1}개 열을 오른쪽에 복제했어요`); }
+      else { const a = has ? Math.min(tsel.r0, tsel.r1) : cr, z = has ? Math.max(tsel.r0, tsel.r1) : cr, rows = [...tbl.rows], at = rows[z];
+        rows.slice(a, z + 1).map(r => r.cloneNode(true)).reverse().forEach(r => { r.querySelectorAll(".tsel").forEach(c => c.classList.remove("tsel")); [...r.cells].forEach(c => { c.removeAttribute("width"); if (c.tagName === "TH" && a === 0) { const d = document.createElement("td"); d.innerHTML = c.innerHTML; if (c.className) d.className = c.className; c.replaceWith(d); } }); at.after(r); });
+        const n = rows[0].cells.length - 1; tsel = { tbl, r0: z + 1, c0: 0, r1: z + 1 + (z - a), c1: n }; paintTsel(); toast(`${z - a + 1}개 행을 아래에 복제했어요`); }
+      placeTblBar(); return; }
     if (b.dataset.t === "eq") { const first = tbl.rows[0]; if (!first || [...first.cells].some(c => c.colSpan > 1)) { toast("첫 행에 합친 칸이 있으면 열 너비를 맞출 수 없어요"); return; }
       snapNow(); const cs = [...first.cells], W = tbl.getBoundingClientRect().width || 1, cur = cs.map(c => c.getBoundingClientRect().width / W * 100);
       let a = 0, z = cs.length - 1; if (tsel && tsel.tbl === tbl && tselCells().length > 1) { a = Math.min(tsel.c0, tsel.c1); z = Math.max(tsel.c0, tsel.c1); }
