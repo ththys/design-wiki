@@ -1055,6 +1055,16 @@ with sync_playwright() as p:
     out = pg.evaluate("""(() => [cleanLabels([' 몽타주 ', '몽타주', 'Task,x', '']).join('|'), sanitize('<div class="lbox" data-labels="몽타주, Task">a</div>')])()""")
     check("라벨: 정리·모아보기 블록 저장", out[0] == "몽타주|Task x" and out[1] == '<div class="lbox" data-labels="몽타주,Task"></div>', str(out))
 
+    # 맨 주소 자동 링크 + 한 줄짜리 유튜브 링크는 재생 화면(눌러야 재생) — 본문·댓글
+    pg.evaluate("""() => { const d = JSON.parse(localStorage.getItem('wiki-v1')); d.pages.push({id:'yt1',title:'유튜브',html:'<p>https://youtu.be/l9-DQkWFqDQ</p><p>참고 https://example.com/a. 끝</p><p>문장 속 <a href="https://www.youtube.com/watch?v=qgK8VIEq0eI">링크</a> 는 그대로</p>',parent:null,order:130,createdAt:1,updatedAt:1,createdBy:{email:'kim@x.com',name:'김기획'},updatedBy:{email:'kim@x.com',name:'김기획'},version:1});
+      d.comments = (d.comments || []).concat([{id:'yc1',pageId:'yt1',html:'<p>https://youtu.be/qgK8VIEq0eI<br>https://youtu.be/btCNEwqJHw8?t=1m5s</p>',text:'',at:Date.now(),by:{email:'kim@x.com',name:'김기획'}}]); localStorage.setItem('wiki-v1', JSON.stringify(d)); }""")
+    pg.goto(URL + "#/"); pg.reload(); pg.wait_for_timeout(500); pg.goto(URL + "#/p/yt1"); pg.wait_for_timeout(700)
+    n_doc = pg.locator("#pDoc .yt").count(); lk = pg.locator('#pDoc a[href="https://example.com/a"]').count(); n_c = pg.locator("#cmtList .yt").count()
+    pg.locator("#pDoc .yt").first.click(); pg.wait_for_timeout(200)
+    src = pg.locator("#pDoc .yt iframe").get_attribute("src") or ""
+    st = pg.locator("#cmtList .yt").nth(1).get_attribute("data-st") if n_c > 1 else ""
+    check("주소 자동 링크·유튜브 재생 화면(본문·댓글)", n_doc == 1 and lk == 1 and n_c == 2 and "youtube-nocookie.com/embed/l9-DQkWFqDQ" in src and st == "65", f"{n_doc},{lk},{n_c},{src},{st}")
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
