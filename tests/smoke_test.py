@@ -1080,6 +1080,19 @@ with sync_playwright() as p:
     off = pg.evaluate("() => JSON.parse(localStorage.getItem('wiki-v1')).pages.filter(p => ['pv1','pv2'].includes(p.id) || p.title === '비밀 손주').map(p => p.priv)")
     check("🔒 나만 보기: 하위·기록·댓글까지 표시, 새 하위도 잠김, 풀기", st == [True, True, True, True] and bar == 1 and lock == 1 and "나만 보기 풀기" in btn and kid is True and blocked and off == [False, False, False], f"{st},{bar},{lock},{btn},{kid},{blocked},{off}")
 
+    # 🚫 연결 보기에서 빼기: ⋯ 메뉴로 빼면 그림에서 빠지고 아래 '빼 둔 페이지'에 모임, '빼 둔 것도 보기', 이름표 눌러 다시 넣기
+    pg.evaluate("""() => { const d = JSON.parse(localStorage.getItem('wiki-v1')); const by = {email:'kim@x.com',name:'김기획'};
+      const mk = (id, t, links) => ({id, title:t, html:'<p>x</p>', links, parent:null, order:150, createdAt:1, updatedAt:1, createdBy:by, updatedBy:by, version:1});
+      d.pages.push(mk('lmA','중심',['lmB','lmC']), mk('lmB','이웃',[]), mk('lmC','용어집',[])); localStorage.setItem('wiki-v1', JSON.stringify(d)); }""")
+    pg.goto(URL + "#/"); pg.reload(); pg.wait_for_timeout(500); pg.goto(URL + "#/p/lmC"); pg.wait_for_timeout(300)
+    pg.click("#pMore"); pg.wait_for_timeout(150); pg.locator(".menu button", has_text="연결 보기에서 빼기").click(); pg.wait_for_timeout(300)
+    pg.goto(URL + "#/p/lmA"); pg.wait_for_timeout(300); pg.click("#pMap"); pg.wait_for_timeout(400)
+    names = pg.locator("#lmBox .fc-node").all_inner_texts(); chip = pg.locator("#lmEx2 .lm-chip").all_inner_texts()
+    pg.check("#lmEx"); pg.wait_for_timeout(300); n_all = pg.locator("#lmBox .fc-node").count(); grey = pg.locator('#lmBox .fc-node.c-grey').count(); pg.uncheck("#lmEx"); pg.wait_for_timeout(200)
+    pg.locator("#lmEx2 .lm-chip").first.click(); pg.wait_for_timeout(400); names2 = pg.locator("#lmBox .fc-node").count(); chip2 = pg.locator("#lmEx2 .lm-chip").count()
+    pg.evaluate("closeModal()"); pg.wait_for_timeout(150)
+    check("연결 보기에서 빼기·빼 둔 페이지 칸·다시 넣기", not any("용어집" in x for x in names) and len(names) == 2 and any("용어집" in x for x in chip) and n_all == 3 and grey == 1 and names2 == 3 and chip2 == 0, f"{names},{chip},{n_all},{grey},{names2},{chip2}")
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()

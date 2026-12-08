@@ -138,7 +138,10 @@ body.rzing{cursor:col-resize;user-select:none} body.rzing *{cursor:col-resize!im
 .trow .tw.open svg{transform:rotate(90deg)}
 .trow .tw.leaf{visibility:hidden}
 .trow .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
-.tlock{font-size:11px;opacity:.75} .privbar{display:inline-block;margin:-4px 0 10px;padding:2px 8px;border-radius:6px;background:var(--warn);font-size:12px;color:var(--sub)}
+.tlock{font-size:11px;opacity:.75}
+.lm-exl{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center} .lm-exl:empty{display:none} .lm-exh{width:100%;font-size:12px;color:var(--muted)}
+.lm-chip{border:1px dashed var(--line);background:var(--code);color:var(--sub);border-radius:12px;padding:2px 10px;font-size:12px;cursor:pointer} .lm-chip.near{border-style:solid;color:var(--ink)} .lm-chip:hover{border-color:var(--brand);color:var(--brand)}
+.fc-tip .tl.lm-out{background:var(--code);color:var(--sub)} .privbar{display:inline-block;margin:-4px 0 10px;padding:2px 8px;border-radius:6px;background:var(--warn);font-size:12px;color:var(--sub)}
 .btn.privon{background:var(--warn);color:var(--ink)}
 .trow .ta{display:none;gap:0}
 .trow:hover .ta,.trow.on .ta{display:flex}
@@ -1816,7 +1819,7 @@ function mountFlow(el, data, opt){
   };
   const tipHTML = (n, pinned) => { const sh = n.s || "proc", lines = [sh === "dec" ? n.d : "", n.note].filter(Boolean).join("\n");
     return `<div class="fc-tip${pinned ? " pin" : ""}" data-tip="${esc(n.id)}"><div class="tt"><b>${esc(n.t || "제목 없음")}</b><button type="button" data-pin="${esc(n.id)}" title="${pinned ? "고정 풀기" : "켜 두기"}">${pinned ? "📌" : "📍"}</button></div>
-      ${lines ? `<div class="tn">${esc(lines)}</div>` : ""}${n.lp || n.lu ? `<button type="button" class="tl" data-go="${esc(n.id)}">${n.lp ? "📄" : "🔗"} ${esc(linkLabel(n))} 열기 →</button>` : ""}</div>`; };
+      ${lines ? `<div class="tn">${esc(lines)}</div>` : ""}${n.lp || n.lu ? `<button type="button" class="tl" data-go="${esc(n.id)}">${n.lp ? "📄" : "🔗"} ${esc(linkLabel(n))} 열기 →</button>` : ""}${opt.tipExtra ? opt.tipExtra(n) : ""}</div>`; };
   const hasTip = n => !!(n.note || n.lp || n.lu || (n.s === "dec" && n.d));
   let hover = null;
   const paintTips = () => { const box = el.querySelector(".fc-tips"); if (!box || !st.L) return;
@@ -3034,11 +3037,12 @@ function toggleInline(f){ /* 한 줄 차지 ↔ 글 사이 */
 
 /* ───────── 연결 보기 (페이지 링크를 플로우차트처럼) ───────── */
 const linksOfPage = p => (p && (p.links || linksOf(p.html || ""))) || [];
-function linkMapData(id, depth, family){
+function linkMapData(id, depth, family, showEx, exOut){
   const center = byId(id); if (!center) return null; const MAX = 60;
   const back = {}; pages.forEach(p => linksOfPage(p).forEach(t => { (back[t] = back[t] || []).push(p.id); }));
   const nodes = new Map(), edges = [], seenE = new Set();
-  const addN = (pid, extra) => { if (!byId(pid) || (nodes.size >= MAX && !nodes.has(pid))) return false; if (!nodes.has(pid)) nodes.set(pid, extra || {}); return true; };
+  const addN = (pid, extra) => { const q = byId(pid); if (!q) return false; if (q.noMap && pid !== id) { if (exOut) exOut.add(pid); if (!showEx) return false; }
+    if (nodes.size >= MAX && !nodes.has(pid)) return false; if (!nodes.has(pid)) nodes.set(pid, extra || {}); return true; };
   const addE = (a, b, kind) => { const k = a + ">" + b; if (a === b || seenE.has(k) || !nodes.has(a) || !nodes.has(b)) return; seenE.add(k); edges.push({ a, b, kind }); };
   addN(id, { center: true });
   let frontier = [id];
@@ -3055,7 +3059,7 @@ function linkMapData(id, depth, family){
   const snippet = p => { let t = p.text || ""; if (!t || /<[a-z]/i.test(t)) t = plainOf(p.html || ""); return t.replace(/\s+/g, " ").trim().slice(0, 60); };
   const fn = [...nodes].map(([pid, ex]) => { const p = byId(pid), path = pathOf(p).slice(0, -1).map(x => x.title || "제목 없음").join(" / ");
     const n = { id: "p" + pid, t: p.title || "제목 없음", lp: pid, d: snippet(p) }; if (path) n.sub = path;
-    if (ex.center) { n.c = "orange"; } return n; });
+    if (ex.center) { n.c = "orange"; } else if (p.noMap) n.c = "grey"; return n; });
   if (depth === 1) { /* 1단계: 링크해 온 곳 | 이 페이지 | 링크한 곳 으로 줄 맞춤 */
     const outs = new Set(edges.filter(e => e.a === id && e.kind !== "in").map(e => e.b)), ins = new Set(edges.filter(e => e.b === id).map(e => e.a));
     fn.forEach(n => { const pid = n.lp; n.col = pid === id ? 2 : ins.has(pid) && !outs.has(pid) ? 1 : 3; });
@@ -3064,20 +3068,25 @@ function linkMapData(id, depth, family){
     edges: edges.map(e => ({ a: "p" + e.a, b: "p" + e.b, st: e.kind === "fam" ? "dash" : "", c: e.kind === "fam" ? "grey" : "", l: e.kind === "fam" ? "하위" : "" })) });
 }
 function openLinkMap(id){
-  const p = byId(id); if (!p) return; let depth = 1, family = true;
+  const p = byId(id); if (!p) return; let depth = 1, family = true, showEx = false;
   modal(`<header class="fe-hd"><h2>🕸 연결 보기 · ${esc(p.title || "제목 없음")}</h2><div class="fe-tools">
       <button class="btn sm" data-lm="d1">1단계</button><button class="btn sm" data-lm="d2">2단계</button>
-      <label style="display:flex;align-items:center;gap:4px;font-size:13px;margin-left:8px"><input type="checkbox" id="lmFam" checked> 위·하위 페이지도</label></div>
+      <label style="display:flex;align-items:center;gap:4px;font-size:13px;margin-left:8px"><input type="checkbox" id="lmFam" checked> 위·하위 페이지도</label>
+      <label style="display:flex;align-items:center;gap:4px;font-size:13px;margin-left:8px"><input type="checkbox" id="lmEx"> 빼 둔 것도 보기</label></div>
       <span class="grow"></span><small class="fe-mut" style="margin-right:8px">누르면 경로 강조 · 두 번 누르면 그 페이지로</small><button class="btn subtle" data-close>닫기</button></header>
-    <div class="mb" style="padding:12px 18px 18px;flex:1;overflow:auto"><div id="lmBox"></div></div>`, "xl");
+    <div class="mb" style="padding:12px 18px 18px;flex:1;overflow:auto"><div id="lmBox"></div><div id="lmEx2" class="lm-exl"></div></div>`, "xl");
   const m = $("#scrim .modal"); m.classList.add("lmap");
-  const draw = () => { const d = linkMapData(id, depth, family); m.querySelectorAll("[data-lm]").forEach(b => b.classList.toggle("primary", b.dataset.lm === "d" + depth));
+  const draw = () => { const exs = new Set(), d = linkMapData(id, depth, family, showEx, exs); m.querySelectorAll("[data-lm]").forEach(b => b.classList.toggle("primary", b.dataset.lm === "d" + depth));
+    const all = allPages.filter(x => x.noMap && !x.trashedAt && x.id !== id).sort((a, b) => exs.has(b.id) - exs.has(a.id) || (a.title || "").localeCompare(b.title || "", "ko"));
+    $("#lmEx2").innerHTML = all.length ? `<div class="lm-exh">🚫 연결 보기에서 빼 둔 페이지 <small>(누르면 다시 넣기)</small></div>` + all.map(x => `<button type="button" class="lm-chip${exs.has(x.id) ? " near" : ""}" data-unmap="${esc(x.id)}" title="${exs.has(x.id) ? "이 그림에 이어져 있던 페이지 · " : ""}다시 넣기">${esc(x.title || "제목 없음")} ↩</button>`).join("") : "";
     const box = $("#lmBox"); box.innerHTML = ""; const v = document.createElement("div"); box.appendChild(v);
     if (d.nodes.length <= 1) { v.innerHTML = `<div class="empty"><b>연결된 페이지가 없어요</b>본문에서 [[ 로 다른 페이지를 링크하면 여기 이어져요.</div>`; return; }
-    mountFlow(v, d, { big: true }); };
+    mountFlow(v, d, { big: true, tipExtra: n => n.lp && n.lp !== id ? (byId(n.lp) || {}).noMap ? `<button type="button" class="tl" data-unmap="${esc(n.lp)}">↩ 연결 보기에 다시 넣기</button>` : `<button type="button" class="tl lm-out" data-nomap="${esc(n.lp)}">🚫 연결 보기에서 빼기</button>` : "" }); };
+  const setNoMap = async (pid, on) => { const q = byId(pid); if (!q) return; try { await store.savePage(pid, { noMap: on }); q.noMap = on; draw(); toast(on ? `‘${q.title || "제목 없음"}’ 빼 뒀어요` : `‘${q.title || "제목 없음"}’ 다시 넣었어요`); } catch (ex) { toast(errMsg(ex)); } };
+  m.addEventListener("click", e => { const a = e.target.closest("[data-nomap]"), b = e.target.closest("[data-unmap]"); if (a) setNoMap(a.dataset.nomap, true); else if (b) setNoMap(b.dataset.unmap, false); });
   m.addEventListener("click", e => { const b = e.target.closest("[data-lm]"); if (b) { depth = +b.dataset.lm.slice(1); draw(); } if (e.target.closest("[data-go]")) setTimeout(closeModal, 0); });
   m.addEventListener("dblclick", e => { if (e.target.closest(".fc-node")) setTimeout(closeModal, 0); });
-  $("#lmFam").onchange = e => { family = e.target.checked; draw(); };
+  $("#lmFam").onchange = e => { family = e.target.checked; draw(); }; $("#lmEx").onchange = e => { showEx = e.target.checked; draw(); };
   draw();
 }
 
@@ -3857,6 +3866,7 @@ function showPage(id){
     { label: "복제", run: () => duplicatePage(id) },
     { label: "링크 복사", run: () => copyLink(id) },
     { label: isFav(id) ? "★ 즐겨찾기에서 빼기" : "☆ 즐겨찾기에 넣기", run: () => toggleFav(id) },
+    { label: p.noMap ? "↩ 연결 보기에 다시 넣기" : "🚫 연결 보기에서 빼기", run: async () => { try { await store.savePage(id, { noMap: !p.noMap }); toast(p.noMap ? "연결 보기에 다시 넣었어요" : "연결 보기에서 뺐어요"); } catch (ex) { toast(errMsg(ex)); } } },
     ...(canPriv() ? [{ label: p.priv ? "🔓 나만 보기 풀기" : "🔒 나만 보기", run: () => togglePriv(id) }] : []),
     "-", { label: "삭제", danger: true, run: () => deletePage(id) }], e.currentTarget);
   wireComments(id); loadComments(id);
