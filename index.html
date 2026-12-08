@@ -250,12 +250,15 @@ body.col-rs-drag{user-select:none}
 .doc ul.decision{list-style:none;padding-left:0}
 .doc ul.decision li{position:relative;background:var(--hover);border-radius:4px;padding:6px 10px 6px 34px;margin:4px 0}
 .doc ul.decision li::before{content:"↱";position:absolute;left:11px;top:6px;color:var(--ok-b);font-weight:700}
-.doc .expand{border:1px solid transparent;border-radius:4px;margin:0 0 12px;padding:4px 8px}
-.doc .expand.open,.editor .expand{border-color:var(--line)}
-.doc .expand>.xtitle{margin:0;cursor:pointer;font-weight:500;padding-left:20px;position:relative}
-.doc .expand>.xtitle::before{content:"";position:absolute;left:4px;top:.55em;border:5px solid transparent;border-left:7px solid var(--muted);border-right:0;transition:transform .12s}
+/* 접기: 누가 봐도 눌러서 여는 칸으로 (테두리·옅은 바탕·왼쪽 색 줄·"펼치기" 안내) */
+.doc .expand{border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:6px;margin:0 0 12px;padding:0;background:var(--sel)}
+.doc .expand>.xtitle{margin:0;cursor:pointer;font-weight:600;padding:9px 12px 9px 32px;position:relative;border-radius:0 5px 5px 0}
+.doc:not(.editor) .expand>.xtitle:hover{filter:brightness(1.12)}
+.doc .expand>.xtitle::before{content:"";position:absolute;left:13px;top:calc(9px + .45em);border:5px solid transparent;border-left:7px solid var(--brand);border-right:0;transition:transform .12s}
 .doc .expand.open>.xtitle::before,.editor .expand>.xtitle::before{transform:rotate(90deg)}
-.doc .expand>.xbody{padding:6px 0 2px 20px}
+.doc:not(.editor) .expand>.xtitle::after{content:"눌러서 펼치기";margin-left:10px;font-size:12px;font-weight:400;color:var(--brand)}
+.doc:not(.editor) .expand.open>.xtitle::after{content:"접기"}
+.doc .expand>.xbody{padding:8px 12px 12px 32px;border-top:1px solid var(--line);background:var(--bg);border-radius:0 0 5px 0}
 .doc:not(.editor) .expand:not(.open)>.xbody{display:none}
 .doc .expand>.xbody>*:last-child{margin-bottom:0}
 .editor .expand>.xtitle{cursor:text}
