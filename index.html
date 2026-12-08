@@ -138,7 +138,7 @@ body.rzing{cursor:col-resize;user-select:none} body.rzing *{cursor:col-resize!im
 .trow .tw.open svg{transform:rotate(90deg)}
 .trow .tw.leaf{visibility:hidden}
 .trow .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
-.tlock{font-size:11px;opacity:.75} .privbar{margin:-4px 0 10px;padding:6px 10px;border-radius:6px;background:var(--warn);font-size:13px;color:var(--sub)}
+.tlock{font-size:11px;opacity:.75} .privbar{display:inline-block;margin:-4px 0 10px;padding:2px 8px;border-radius:6px;background:var(--warn);font-size:12px;color:var(--sub)}
 .btn.privon{background:var(--warn);color:var(--ink)}
 .trow .ta{display:none;gap:0}
 .trow:hover .ta,.trow.on .ta{display:flex}
@@ -3577,11 +3577,10 @@ function wireTree(){
 const subtreeIds = id => { const out = [id]; for (let i = 0; i < out.length; i++) allPages.forEach(x => { if (x.parent === out[i] && !out.includes(x.id)) out.push(x.id); }); return out; };
 function togglePriv(id){
   const p = byId(id); if (!p || !canPriv()) return; const ids = subtreeIds(id), on = !p.priv, n = ids.length - 1;
-  if (!on && p.parent && pagePriv(p.parent)) { toast("위 페이지가 ‘나만 보기’라 이 페이지만 공개할 수 없어요. 위 페이지에서 풀어 주세요"); return; }
-  askModal(on ? "🔒 나만 보기로 바꿀까요?" : "🔓 다시 공개할까요?",
-    on ? `‘${esc(p.title || "제목 없음")}’${n ? ` 과 하위 페이지 ${n}개` : ""}를 관리자만 보게 해요. 팀원에겐 트리·검색·수정 기록·댓글 모두 안 보여요.`
-       : `‘${esc(p.title || "제목 없음")}’${n ? ` 과 하위 페이지 ${n}개` : ""}를 팀원도 다시 볼 수 있게 해요.`,
-    on ? "나만 보기" : "공개", async () => { try { await store.setPriv(ids, on); toast(on ? "🔒 관리자만 볼 수 있어요" : "🔓 다시 공개했어요"); if (mode === "cloud") route(true); } catch (ex) { toast(errMsg(ex)); } });
+  if (!on && p.parent && pagePriv(p.parent)) { toast("위 페이지에서 풀어 주세요"); return; }
+  askModal(on ? "🔒 나만 보기" : "🔓 나만 보기 풀기",
+    `하위 페이지${n ? ` ${n}개` : ""} 포함`,
+    on ? "나만 보기" : "공개", async () => { try { await store.setPriv(ids, on); toast(on ? "🔒 나만 보기" : "🔓 공개"); if (mode === "cloud") route(true); } catch (ex) { toast(errMsg(ex)); } });
 }
 async function movePage(id, parent, refId, after){
   const p = byId(id); if (!p) return; const before = { parent: p.parent || null, order: p.order };
@@ -3827,10 +3826,10 @@ function showPage(id){
   document.title = (p.title || "제목 없음") + " · " + SPACE;
   const back = pages.filter(x => x.id !== id && (x.links || []).includes(id));
   main().innerHTML = `<div class="pagehd">${crumbsHTML(p)}<div class="pactions">${widthBtn()}
-      <button class="ibtn favb" id="pFav" data-id="${esc(id)}">☆</button><button class="btn sm subtle" id="pMap" title="이 페이지와 연결된 페이지들을 그림으로 보기">🕸 연결</button>${canPriv() ? `<button class="btn sm subtle${p.priv ? " privon" : ""}" id="pPriv" title="관리자만 보기 (하위 페이지 포함)">${p.priv ? "🔒 나만 보는 중" : "🔒 나만 보기"}</button>` : ""}<button class="btn sm" id="pEdit" title="편집 (E)">✎ 편집</button>
+      <button class="ibtn favb" id="pFav" data-id="${esc(id)}">☆</button><button class="btn sm subtle" id="pMap" title="이 페이지와 연결된 페이지들을 그림으로 보기">🕸 연결</button><button class="btn sm" id="pEdit" title="편집 (E)">✎ 편집</button>
       <button class="ibtn" id="pMore" title="더 보기">⋯</button></div></div>
     <div class="content cwv" style="${cwStyle()}">${refBoxHTML(p)}
-      <h1 class="ptitle">${esc(p.title || "제목 없음")}</h1>${p.priv ? `<div class="privbar">🔒 관리자만 보는 페이지예요 (하위 페이지 포함, 팀원에겐 수정 기록·댓글도 안 보여요)</div>` : ""}
+      <h1 class="ptitle">${esc(p.title || "제목 없음")}</h1>${p.priv ? `<div class="privbar">🔒 나만 보기</div>` : ""}
       <div class="byline"><span class="avatar">${esc(initials(p.updatedBy && p.updatedBy.name))}</span>
         <span>${esc((p.createdBy && p.createdBy.name) || "")}님이 만듦 · 마지막 수정 ${esc((p.updatedBy && p.updatedBy.name) || "")} ${when(p.updatedAt)}${p.version ? ` · 버전 ${p.version}` : ""}</span></div>
       ${labelsRowHTML(p)}
@@ -3849,7 +3848,7 @@ function showPage(id){
     li.classList.toggle("done"); markDue(li); const html = sanitize(unsortClone(d).innerHTML);
     try { await store.savePage(id, { html, text: plainOf(html).slice(0, 20000) }); } catch (ex) { li.classList.toggle("done"); markDue(li); toast(errMsg(ex)); }
   });
-  $("#pEdit").onclick = () => location.hash = "#/p/" + id + "/edit"; $("#pMap").onclick = () => openLinkMap(id); if ($("#pPriv")) $("#pPriv").onclick = () => togglePriv(id);
+  $("#pEdit").onclick = () => location.hash = "#/p/" + id + "/edit"; $("#pMap").onclick = () => openLinkMap(id);
   $("#pFav").onclick = () => toggleFav(id); paintFavBtn(); wireRefBox(id); wireLabels(id); wireQuoteBtn(id);
   $("#pMore").onclick = e => showMenu([
     { label: "수정 기록", run: () => showHistory(id) },
@@ -3858,6 +3857,7 @@ function showPage(id){
     { label: "복제", run: () => duplicatePage(id) },
     { label: "링크 복사", run: () => copyLink(id) },
     { label: isFav(id) ? "★ 즐겨찾기에서 빼기" : "☆ 즐겨찾기에 넣기", run: () => toggleFav(id) },
+    ...(canPriv() ? [{ label: p.priv ? "🔓 나만 보기 풀기" : "🔒 나만 보기", run: () => togglePriv(id) }] : []),
     "-", { label: "삭제", danger: true, run: () => deletePage(id) }], e.currentTarget);
   wireComments(id); loadComments(id);
 }

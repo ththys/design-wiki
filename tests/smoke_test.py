@@ -1070,15 +1070,15 @@ with sync_playwright() as p:
       d.pages.push({id:'pv1',title:'비밀',html:'<p>a</p>',parent:null,order:140,createdAt:1,updatedAt:1,createdBy:by,updatedBy:by,version:2}, {id:'pv2',title:'비밀 하위',html:'<p>b</p>',parent:'pv1',order:0,createdAt:1,updatedAt:1,createdBy:by,updatedBy:by,version:1});
       d.history.push({id:'ph1',pageId:'pv1',title:'비밀',html:'<p>old</p>',version:1,at:1,by}); d.comments.push({id:'pc1',pageId:'pv2',html:'<p>c</p>',text:'c',at:2,by}); localStorage.setItem('wiki-v1', JSON.stringify(d)); }""")
     pg.goto(URL + "#/"); pg.reload(); pg.wait_for_timeout(500); pg.goto(URL + "#/p/pv1"); pg.wait_for_timeout(400)
-    pg.click("#pPriv"); pg.wait_for_timeout(150); pg.click("#askOk"); pg.wait_for_timeout(400)
+    pg.click("#pMore"); pg.wait_for_timeout(150); pg.locator(".menu button", has_text="나만 보기").click(); pg.wait_for_timeout(150); pg.click("#askOk"); pg.wait_for_timeout(400)
     st = pg.evaluate("""() => { const d = JSON.parse(localStorage.getItem('wiki-v1')); const g = (a, id) => (a.find(x => x.id === id) || {}).priv; return [g(d.pages,'pv1'), g(d.pages,'pv2'), g(d.history,'ph1'), g(d.comments,'pc1')]; }""")
-    bar = pg.locator(".privbar").count(); lock = pg.locator('.trow[data-row="pv1"] .tlock').count(); btn = pg.locator("#pPriv").inner_text()
+    bar = pg.locator(".privbar").count(); lock = pg.locator('.trow[data-row="pv1"] .tlock').count(); pg.click("#pMore"); pg.wait_for_timeout(150); btn = pg.locator(".menu").inner_text(); pg.keyboard.press("Escape"); pg.evaluate("closeMenus()")
     pg.goto(URL + "#/new/pv2"); pg.wait_for_timeout(300); pg.fill("#edTitle", "비밀 손주"); pg.click("#ed"); type_ko(pg, "x"); pg.click("#edSave"); pg.wait_for_timeout(500)
     kid = pg.evaluate("() => (JSON.parse(localStorage.getItem('wiki-v1')).pages.find(p => p.title === '비밀 손주') || {}).priv")
-    pg.goto(URL + "#/p/pv2"); pg.wait_for_timeout(300); pg.click("#pPriv"); pg.wait_for_timeout(200); blocked = pg.locator("#askOk").count() == 0
-    pg.goto(URL + "#/p/pv1"); pg.wait_for_timeout(300); pg.click("#pPriv"); pg.wait_for_timeout(150); pg.click("#askOk"); pg.wait_for_timeout(400)
+    pg.goto(URL + "#/p/pv2"); pg.wait_for_timeout(300); pg.click("#pMore"); pg.wait_for_timeout(150); pg.locator(".menu button", has_text="나만 보기").click(); pg.wait_for_timeout(200); blocked = pg.locator("#askOk").count() == 0
+    pg.goto(URL + "#/p/pv1"); pg.wait_for_timeout(300); pg.click("#pMore"); pg.wait_for_timeout(150); pg.locator(".menu button", has_text="나만 보기").click(); pg.wait_for_timeout(150); pg.click("#askOk"); pg.wait_for_timeout(400)
     off = pg.evaluate("() => JSON.parse(localStorage.getItem('wiki-v1')).pages.filter(p => ['pv1','pv2'].includes(p.id) || p.title === '비밀 손주').map(p => p.priv)")
-    check("🔒 나만 보기: 하위·기록·댓글까지 표시, 새 하위도 잠김, 풀기", st == [True, True, True, True] and bar == 1 and lock == 1 and "나만 보는 중" in btn and kid is True and blocked and off == [False, False, False], f"{st},{bar},{lock},{btn},{kid},{blocked},{off}")
+    check("🔒 나만 보기: 하위·기록·댓글까지 표시, 새 하위도 잠김, 풀기", st == [True, True, True, True] and bar == 1 and lock == 1 and "나만 보기 풀기" in btn and kid is True and blocked and off == [False, False, False], f"{st},{bar},{lock},{btn},{kid},{blocked},{off}")
 
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
