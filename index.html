@@ -1755,7 +1755,8 @@ function mountFlow(el, data, opt){
   const nodeOf = id => st.vd.nodes.find(x => x.id === id) || data.nodes.find(x => x.id === id);
   const viewData = () => { /* 이어 보기 → 이 가지만 → 접기 순서로 보이는 상자 고르기 */
     let nodes = data.nodes.map(n => ({ ...n })), edges = data.edges.map(e => ({ ...e })); const subOk = {};
-    const hasSub = n => n.lp && !opt.edit && (subOk[n.lp] != null ? subOk[n.lp] : (subOk[n.lp] = !!(pageFlow(n.lp) || { nodes: [] }).nodes.length));
+    const selfId = (parseHash() || {}).id; /* 지금 보는 페이지로 돌아오는 링크는 이어 보기 안 함 (빙빙 도는 것 막기) */
+    const hasSub = n => n.lp && n.lp !== selfId && !opt.edit && (subOk[n.lp] != null ? subOk[n.lp] : (subOk[n.lp] = !!(pageFlow(n.lp) || { nodes: [] }).nodes.length));
     for (let round = 0; round < 5; round++) { let more = false;
       [...nodes].forEach(n => { if (!st.merge.has(n.id) || n._done || !hasSub(n) || (n._chain || []).includes(n.lp)) return; n._done = true; const sf = pageFlow(n.lp), pre = n.id + "~", chain = [...(n._chain || []), n.lp], inn = new Set(sf.edges.map(e => e.b));
         sf.nodes.forEach(x => { const y = { ...x, id: pre + x.id, _m: n.lp, _chain: chain }; delete y.col; delete y.ord; delete y.fold; nodes.push(y); });
