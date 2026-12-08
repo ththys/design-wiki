@@ -1108,10 +1108,10 @@ function renderExtras(root, curId, depth){
     box.innerHTML = `<div class="incl-hd">${link}에서 불러옴</div><div class="incl-bd">${sanitize(t.html)}</div>`;
     renderExtras(box.querySelector(".incl-bd"), curId, depth + 1);
   });
-  root.querySelectorAll("div.flow:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountFlow(x, parseFlowAttr(x.getAttribute("data-flow"))); });
+  root.querySelectorAll("div.flow:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); if (!x.offsetWidth) x.setAttribute("data-hid", "1"); mountFlow(x, parseFlowAttr(x.getAttribute("data-flow"))); });
   root.querySelectorAll("div.opts:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountOpts(x, parseOptsAttr(x.getAttribute("data-opts"))); });
-  root.querySelectorAll("div.gantt:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountGantt(x, parseGanttAttr(x.getAttribute("data-gantt"))); });
-  root.querySelectorAll("div.tline:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); mountTline(x, parseTlineAttr(x.getAttribute("data-tline"))); });
+  root.querySelectorAll("div.gantt:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); if (!x.offsetWidth) x.setAttribute("data-hid", "1"); mountGantt(x, parseGanttAttr(x.getAttribute("data-gantt"))); });
+  root.querySelectorAll("div.tline:not([data-m])").forEach(x => { x.setAttribute("data-m", "1"); if (!x.offsetWidth) x.setAttribute("data-hid", "1"); mountTline(x, parseTlineAttr(x.getAttribute("data-tline"))); });
   root.querySelectorAll("table").forEach(makeSortable); markDue(root); embedYouTube(root);
   if (depth > 0) { root.querySelectorAll("div.toc,div.ptree,div.ptable,div.lbox").forEach(b => b.remove()); return; }
   root.querySelectorAll("div.ptable").forEach(b => { const rt = b.getAttribute("data-root"); b.innerHTML = ptableHTML(rt && byId(rt) ? rt : b.getAttribute("data-scope") === "sub" ? curId : null, curId); const t = b.querySelector("table"); if (t) makeSortable(t);
@@ -1134,9 +1134,16 @@ function ptreeHTML(rootId, curId){
   const body = rec(rootId, 0);
   return `<div class="pt-hd">📂 페이지 트리 — ${rootId ? (rootId === curId ? "이 페이지 아래" : esc(byId(rootId).title || "제목 없음") + " 아래") : "전체"} (${cnt}개)</div>` + (body || `<small style="color:var(--muted)">${rootId ? "하위 페이지가 없어요" : "페이지가 없어요"}</small>`);
 }
+/* 접힌 칸 안의 플로우·간트·타임라인은 숨은 채로 그려져 크기가 0으로 잡힘 → 펼칠 때 새로 그림 */
+function remountHidden(box){
+  box.querySelectorAll("div.flow[data-hid],div.gantt[data-hid],div.tline[data-hid]").forEach(x => { if (!x.offsetWidth) return;
+    const k = x.classList.contains("flow") ? "flow" : x.classList.contains("gantt") ? "gantt" : "tline", n = document.createElement("div");
+    n.className = k; n.setAttribute("data-" + k, x.getAttribute("data-" + k) || "{}"); n.setAttribute("data-m", "1"); x.replaceWith(n);
+    if (k === "flow") mountFlow(n, parseFlowAttr(n.getAttribute("data-flow"))); else if (k === "gantt") mountGantt(n, parseGanttAttr(n.getAttribute("data-gantt"))); else mountTline(n, parseTlineAttr(n.getAttribute("data-tline"))); });
+}
 function wireExtras(root){
   root.addEventListener("click", e => {
-    const xt = e.target.closest(".expand>.xtitle"); if (xt && !root.isContentEditable) { xt.parentNode.classList.toggle("open"); return; }
+    const xt = e.target.closest(".expand>.xtitle"); if (xt && !root.isContentEditable) { xt.parentNode.classList.toggle("open"); remountHidden(xt.parentNode); return; }
     const a = e.target.closest(".toc a[data-to]"); if (a) { e.preventDefault(); const h = document.getElementById(a.dataset.to); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); }
   });
 }
