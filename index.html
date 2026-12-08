@@ -1630,6 +1630,7 @@ function cleanFlow(d){
     const col = parseInt(n.col); if (col >= 1 && col <= 40) x.col = col;
     if (typeof n.ord === "number" && isFinite(n.ord)) x.ord = n.ord;
     if (n.fold === true) x.fold = true;
+    if (n.mo === true && x.lp) x.mo = true; /* 보기 화면에서 처음부터 연결된 플로우 이어 보기 */
     o.nodes.push(x);
   });
   const seen = new Set();
@@ -1749,7 +1750,7 @@ function openFlowLink(n){ if (n.lp) { if (byId(n.lp)) location.hash = "#/p/" + n
 /* 차트 그리기. opt: {edit, sel:{node|edge}, onNode, onEdge, onBlank, onConnect, mini} */
 function mountFlow(el, data, opt){
   opt = opt || {};
-  const st = { dir: data.dir, all: false, zoom: opt.zoom || 1, sel: null, pins: new Set(), fit: !opt.edit, fold: new Set(data.nodes.filter(n => n.fold).map(n => n.id)), merge: new Set(), focus: null, vd: data, info: {} };
+  const st = { dir: data.dir, all: false, zoom: opt.zoom || 1, sel: null, pins: new Set(), fit: !opt.edit, fold: new Set(data.nodes.filter(n => n.fold).map(n => n.id)), merge: new Set(opt.edit ? [] : data.nodes.filter(n => n.mo).map(n => n.id)), focus: null, vd: data, info: {} };
   el.classList.add("fc");
   const inPageEd = () => !opt.edit && !!el.closest("#ed,[contenteditable=true]");
   const nodeOf = id => st.vd.nodes.find(x => x.id === id) || data.nodes.find(x => x.id === id);
@@ -1983,6 +1984,7 @@ function openFlowEditor(block, isNew){
         <label>부연 설명 <small>마우스 올리면 보임 · 눌러서 켜 둘 수 있음</small><textarea data-f="note" rows="4" maxlength="3000">${esc(n.note || "")}</textarea></label>
         <label>링크 <small>페이지 이름으로 찾기 · https:// 로 시작하면 웹 주소</small></label><div class="pk"><input class="pk-in" value="${esc(pkLabel(n))}" placeholder="없음 — 눌러서 찾기" autocomplete="off"><div class="pk-list" hidden></div>${n.lp || n.lu ? `<button type="button" class="ibtn pk-x" data-lpx title="링크 빼기">✕</button>` : ""}</div>
         ${n.lu ? `<input data-f="lu" value="${esc(n.lu)}" placeholder="https://">` : ""}
+        ${n.lp ? `<label style="display:flex;align-items:center;gap:6px;font-weight:400;cursor:pointer"><input type="checkbox" data-mo${n.mo ? " checked" : ""} style="width:auto;margin:0"> 보기 화면에서 처음부터 이 페이지 플로우 이어 보기</label>` : ""}
         <label>색</label>${sw(n.c, "data-nc")}
         <div class="fe-row"><label style="flex:1">단계 <small>${data.dir === "v" ? "줄" : "열"}</small><select data-f="col"><option value="">자동</option>${Array.from({ length: lanesN }, (_, i) => `<option value="${i + 1}"${n.col === i + 1 ? " selected" : ""}>${i + 1}${data.lanes[i] ? " · " + esc(data.lanes[i]) : ""}</option>`).join("")}</select></label>
           <span style="display:flex;gap:4px;align-self:flex-end"><button class="btn sm subtle" data-n="up" title="같은 단계에서 앞으로">${data.dir === "v" ? "←" : "↑"}</button><button class="btn sm subtle" data-n="down" title="같은 단계에서 뒤로">${data.dir === "v" ? "→" : "↓"}</button></span></div></div>
@@ -1992,7 +1994,8 @@ function openFlowEditor(block, isNew){
         ${ins.length ? `<div class="fe-sec"><b>들어오는 연결</b>${ins.map(e => `<div class="fe-edge"><span>← ${nm(e.a)}</span><button class="ibtn" data-ix="${esc(e.a)}" title="연결 끊기">✕</button></div>`).join("")}</div>` : ""}
         <div class="fe-row"><button class="btn sm subtle" data-n="dup">복제</button><span class="grow"></span><button class="btn sm subtle" data-n="del" style="color:var(--danger)">상자 삭제 (Del)</button></div>`;
       wirePagePick(side.querySelector(".pk"), pkLabel(n), v => { commit(); delete n.lp; delete n.lu; Object.assign(n, v); render(); panel(); });
-      { const x = side.querySelector("[data-lpx]"); if (x) x.onclick = () => { commit(); delete n.lp; delete n.lu; render(); panel(); }; }
+      { const x = side.querySelector("[data-lpx]"); if (x) x.onclick = () => { commit(); delete n.lp; delete n.lu; delete n.mo; render(); panel(); }; }
+      { const x = side.querySelector("[data-mo]"); if (x) x.onchange = () => { commit(); if (x.checked) n.mo = true; else delete n.mo; }; }
       side.querySelectorAll("[data-f]").forEach(inp => {
         const f = inp.dataset.f;
         const apply = () => { const v = inp.value;
