@@ -44,6 +44,7 @@
 - **로그인·권한**: 관리자 = 규칙 `isWikiAdmin()` 이메일(콘솔에만). 팀원 = 가입 요청 → 관리자가 `#/members`에서 승인 → `wiki_members/{소문자 이메일}`. 가입 요청 하루 3개, 가입 막기 토글(`wiki_meta/settings.signupClosed`). 이메일 인증·관리자 알림 메일 없음.
 - **Firestore 컬렉션**: `wiki_pages`(title, html, text, parent, order, links[], refs[], createdBy/updatedBy{email,name}, version, trashedAt…), `wiki_history`, `wiki_comments`(html, text, parent, quote, re{}), `wiki_notes`(알림), `wiki_members`, `wiki_requests`, `wiki_favs/{uid}`(즐겨찾기), `wiki_meta/people`·`settings`·`signup`. 히스토리·댓글은 `where("pageId")`만 → 색인 필요 없음(`orderBy` 넣지 말 것).
 - **홈 꾸미기**: `wiki_pages/_home`(banner, bannerPos, intro)에 저장. `setPages()`에서 빼서 `homeDoc`에 두므로 트리·검색·목록·휴지통엔 안 나옴. 팀원 누구나 수정, 수정 기록 없음.
+- **🔒 나만 보기**: 페이지·수정 기록·댓글에 `priv`(true/false). 관리자만 페이지 위 "🔒 나만 보기" 단추로 하위까지 한꺼번에 바꿈(`togglePriv`·`store.setPriv`). 팀원은 `where("priv","==",false)`로만 받고 규칙도 그렇게 막음(`privQ`). 새 문서는 `priv`를 꼭 넣을 것(`savePage`·`addHistory`·`addComment`가 자동으로 채움). 빠진 문서는 관리자 화면이 `privFill()`로 채움.
 - **`wiki_meta/settings`는 로그인 전에도 누구나 읽음** → 이메일 등 개인 정보를 넣지 말 것.
 - **본문 HTML**: 저장·보기·붙여 넣기 모두 `sanitize()`(허용 태그·클래스 목록 방식) → 끝에서 `fixLists()`. 저장할 때 `trimTail()`(맨 끝 빈 줄 제거).
 - **블록**(본문에 JSON 속성, 보기 때 그림): 플로우 `div.flow[data-flow]`(`cleanFlow`·`layoutFlow`·`mountFlow`·`openFlowEditor`), 간트 `div.gantt`, 타임라인 `div.tline`(초 단위 스테이트·노티파이), 옵션 패널 `div.opts`. 편집기에선 `prepEditor()`가 `contenteditable=false` 상자로 만들고 위에 `.xbar`(옮기기·편집·지우기).

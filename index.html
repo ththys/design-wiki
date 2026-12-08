@@ -138,6 +138,8 @@ body.rzing{cursor:col-resize;user-select:none} body.rzing *{cursor:col-resize!im
 .trow .tw.open svg{transform:rotate(90deg)}
 .trow .tw.leaf{visibility:hidden}
 .trow .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.tlock{font-size:11px;opacity:.75} .privbar{margin:-4px 0 10px;padding:6px 10px;border-radius:6px;background:var(--warn);font-size:13px;color:var(--sub)}
+.btn.privon{background:var(--warn);color:var(--ink)}
 .trow .ta{display:none;gap:0}
 .trow:hover .ta,.trow.on .ta{display:flex}
 .trow .ta button{width:24px;height:24px;display:grid;place-items:center;border:0;background:none;border-radius:3px;color:var(--muted);cursor:pointer;padding:0}
@@ -851,7 +853,11 @@ let pages = [];                 // 휴지통에 없는 페이지만 (화면은 �
 const TRASH_DAYS = 7;
 const HOME_ID = "_home"; let homeDoc = {};   /* 홈 배너·소개 글: wiki_pages/_home (트리·검색·목록엔 안 나옴) */
 function setPages(list){ homeDoc = list.find(p => p.id === HOME_ID) || {}; list = list.filter(p => p.id !== HOME_ID); allPages = list; pages = list.filter(p => !p.trashedAt); paintTrash(); purgeOld(); if (typeof paintQLinks === "function") paintQLinks(); }
-// {id,title,html,text,parent,order,links,createdAt,createdBy,updatedAt,updatedBy,version}
+// {id,title,html,text,parent,order,links,createdAt,createdBy,updatedAt,updatedBy,version,priv}
+/* 🔒 관리자만 보는 페이지: priv=true (하위도 같이). 팀원은 priv==false 인 것만 받아요(규칙으로 막음) */
+const pagePriv = id => !!(id && (allPages.find(p => p.id === id) || {}).priv);
+const canPriv = () => mode === "local" || isAdmin;
+const privQ = q => mode === "cloud" && !isAdmin ? q.where("priv", "==", false) : q;
 let unsub = null, ready = false;
 let open = new Set(JSON.parse(localStorage.getItem("wiki-open") || "[]"));
 let editing = null;             // {id, startedAt, isNew}
@@ -882,6 +888,7 @@ const local = {
 };
 const store = {
   async savePage(id, data){
+    if (!("priv" in data)) { const ex = allPages.find(p => p.id === id); if (!ex || ex.priv === undefined) data = { ...data, priv: pagePriv(data.parent !== undefined ? data.parent : ex && ex.parent) }; }
     if (mode === "cloud") return fs.collection("wiki_pages").doc(id).set(data, { merge: true });
     const d = local.read(), i = d.pages.findIndex(p => p.id === id);
     if (i < 0) d.pages.push({ id, ...data }); else d.pages[i] = { ...d.pages[i], ...data };
@@ -896,18 +903,20 @@ const store = {
     const d = local.read(); d.pages = d.pages.filter(p => !ids.includes(p.id)); local.write(d); loadLocal();
   },
   async addHistory(h){
+    if (!("priv" in h)) h = { ...h, priv: pagePriv(h.pageId) };
     if (mode === "cloud") return fs.collection("wiki_history").add(h);
     const d = local.read(); d.history.push({ id: uid(), ...h }); local.write(d);
   },
   async history(pageId){
-    if (mode === "cloud") { const s = await fs.collection("wiki_history").where("pageId", "==", pageId).get(); return s.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => b.at - a.at); }
+    if (mode === "cloud") { const s = await privQ(fs.collection("wiki_history").where("pageId", "==", pageId)).get(); return s.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => b.at - a.at); }
     return local.read().history.filter(h => h.pageId === pageId).sort((a, b) => b.at - a.at);
   },
   async comments(pageId){
-    if (mode === "cloud") { const s = await fs.collection("wiki_comments").where("pageId", "==", pageId).get(); return s.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => a.at - b.at); }
+    if (mode === "cloud") { const s = await privQ(fs.collection("wiki_comments").where("pageId", "==", pageId)).get(); return s.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => a.at - b.at); }
     return local.read().comments.filter(c => c.pageId === pageId).sort((a, b) => a.at - b.at);
   },
   async addComment(c){
+    if (!("priv" in c)) c = { ...c, priv: pagePriv(c.pageId) };
     if (mode === "cloud") return (await fs.collection("wiki_comments").add(c)).id;
     const d = local.read(), id = uid(); d.comments.push({ id, ...c }); local.write(d); return id;
   },
@@ -917,7 +926,7 @@ const store = {
   },
   async deleteRelated(pageIds){ /* 영구 삭제한 페이지의 수정 기록·댓글 정리 */
     if (mode === "cloud") { for (const pid of pageIds) for (const col of ["wiki_history", "wiki_comments"]) {
-        try { const s = await fs.collection(col).where("pageId", "==", pid).get(); const b = fs.batch(); s.docs.forEach(x => b.delete(x.ref)); if (s.size) await b.commit(); } catch {} } return; }
+        try { const s = await privQ(fs.collection(col).where("pageId", "==", pid)).get(); const b = fs.batch(); s.docs.forEach(x => b.delete(x.ref)); if (s.size) await b.commit(); } catch {} } return; }
     const d = local.read(); d.history = d.history.filter(h => !pageIds.includes(h.pageId)); d.comments = d.comments.filter(c => !pageIds.includes(c.pageId)); local.write(d);
   },
   async addNotes(list){
@@ -936,6 +945,12 @@ const store = {
   async delNotes(ids){
     if (mode === "cloud") { const b = fs.batch(); ids.forEach(id => b.delete(fs.collection("wiki_notes").doc(id))); return b.commit(); }
     const d = local.read(); d.notes = (d.notes || []).filter(n => !ids.includes(n.id)); local.write(d); localNotesTick();
+  },
+  async setPriv(ids, on){ /* 페이지들 + 그 수정 기록·댓글에 priv 표시 (관리자) */
+    if (mode === "cloud") { const refs = ids.map(id => fs.collection("wiki_pages").doc(id));
+      for (const col of ["wiki_history", "wiki_comments"]) for (const id of ids) { const q = await fs.collection(col).where("pageId", "==", id).get(); q.docs.forEach(x => refs.push(x.ref)); }
+      for (let i = 0; i < refs.length; i += 400) { const b = fs.batch(); refs.slice(i, i + 400).forEach(r => b.update(r, { priv: on })); await b.commit(); } return; }
+    const d = local.read(); d.pages.forEach(p => { if (ids.includes(p.id)) p.priv = on; }); (d.history || []).forEach(h => { if (ids.includes(h.pageId)) h.priv = on; }); (d.comments || []).forEach(c => { if (ids.includes(c.pageId)) c.priv = on; }); local.write(d); loadLocal();
   },
   async delComment(id){
     if (mode === "cloud") return fs.collection("wiki_comments").doc(id).delete();
@@ -2655,7 +2670,7 @@ const NOTE_TXT = { mc: "댓글에서 회원님을 언급했어요", mp: "페이�
 async function notify(kind, toList, pageId, cid, text){
   const m = me(), mine = (m.email || "").toLowerCase();
   const to = [...new Set(toList.map(x => String(x || "").toLowerCase()).filter(x => x && x !== mine))]; if (!to.length) return;
-  const p = byId(pageId);
+  const p = byId(pageId); if (p && p.priv) return;
   try { await store.addNotes(to.map(t => ({ to: t, from: m, kind, pageId, cid: cid || "", title: (p && p.title) || "", text: String(text || "").replace(/\s+/g, " ").trim().slice(0, 140), at: Date.now(), read: false }))); } catch {}
 }
 function paintNotes(){
@@ -3531,7 +3546,7 @@ function renderTree(){
   const node = p => { const ks = kids(p.id), o = open.has(p.id);
     return `<div class="tnode" data-id="${esc(p.id)}"><div class="trow ${p.id === cur ? "on" : ""}" draggable="true" data-row="${esc(p.id)}">
       <button class="tw ${ks.length ? "" : "leaf"} ${o ? "open" : ""}" data-tw="${esc(p.id)}" type="button" aria-label="펼치기">${chev}</button>
-      <span class="tt">${esc(p.title || "제목 없음")}</span>
+      <span class="tt">${esc(p.title || "제목 없음")}${p.priv && !(p.parent && pagePriv(p.parent)) ? ` <span class="tlock" title="관리자만 보기">🔒</span>` : ""}</span>
       <span class="ta"><button type="button" data-tadd="${esc(p.id)}" title="하위 페이지 만들기">+</button><button type="button" data-tmore="${esc(p.id)}" title="더 보기">⋯</button></span></div>
       ${ks.length && o ? `<div class="tkids">${ks.map(node).join("")}</div>` : ""}</div>`; };
   const roots = kids(null);
@@ -3559,13 +3574,22 @@ function wireTree(){
     const t = row.dataset.row; if (t === id || isDesc(t, id)) return; const z = zone(row, e);
     if (z === "in") { open.add(t); saveOpen(); movePage(id, t, null); } else { const tp = byId(t); movePage(id, tp.parent || null, t, z === "a"); } });
 }
+const subtreeIds = id => { const out = [id]; for (let i = 0; i < out.length; i++) allPages.forEach(x => { if (x.parent === out[i] && !out.includes(x.id)) out.push(x.id); }); return out; };
+function togglePriv(id){
+  const p = byId(id); if (!p || !canPriv()) return; const ids = subtreeIds(id), on = !p.priv, n = ids.length - 1;
+  if (!on && p.parent && pagePriv(p.parent)) { toast("위 페이지가 ‘나만 보기’라 이 페이지만 공개할 수 없어요. 위 페이지에서 풀어 주세요"); return; }
+  askModal(on ? "🔒 나만 보기로 바꿀까요?" : "🔓 다시 공개할까요?",
+    on ? `‘${esc(p.title || "제목 없음")}’${n ? ` 과 하위 페이지 ${n}개` : ""}를 관리자만 보게 해요. 팀원에겐 트리·검색·수정 기록·댓글 모두 안 보여요.`
+       : `‘${esc(p.title || "제목 없음")}’${n ? ` 과 하위 페이지 ${n}개` : ""}를 팀원도 다시 볼 수 있게 해요.`,
+    on ? "나만 보기" : "공개", async () => { try { await store.setPriv(ids, on); toast(on ? "🔒 관리자만 볼 수 있어요" : "🔓 다시 공개했어요"); if (mode === "cloud") route(true); } catch (ex) { toast(errMsg(ex)); } });
+}
 async function movePage(id, parent, refId, after){
   const p = byId(id); if (!p) return; const before = { parent: p.parent || null, order: p.order };
   const sibs = kids(parent).filter(x => x.id !== id);
   let idx = sibs.length; if (refId) { idx = sibs.findIndex(x => x.id === refId); if (after) idx++; }
   sibs.splice(idx, 0, p);
   const upd = sibs.map((x, i) => ({ id: x.id, data: x.id === id ? { parent: parent || null, order: i } : { order: i } })).filter(u => { const x = byId(u.id); return x.order !== u.data.order || u.id === id; });
-  try { await store.batchPages(upd); toast(`‘${p.title || "제목 없음"}’을(를) 옮겼어요`, "되돌리기", () => store.savePage(id, before)); }
+  try { await store.batchPages(upd); if (pagePriv(parent) && !p.priv) await store.setPriv(subtreeIds(id), true); toast(`‘${p.title || "제목 없음"}’을(를) 옮겼어요`, "되돌리기", () => store.savePage(id, before)); }
   catch (ex) { toast(errMsg(ex)); }
 }
 function closeMenus(){ document.querySelectorAll(".menu").forEach(m => m.remove()); }
@@ -3601,7 +3625,7 @@ async function duplicatePage(id){
   const p = byId(id); if (!p) return; const nid = uid(), t = Date.now(), m = me();
   const sibs = kids(p.parent || null), i = sibs.findIndex(x => x.id === id);
   try {
-    await store.savePage(nid, { title: (p.title || "제목 없음") + " (사본)", html: p.html || "", text: p.text || "", links: p.links || [], parent: p.parent || null, order: (p.order ?? i) + 0.5, createdAt: t, createdBy: m, updatedAt: t, updatedBy: m, version: 1 });
+    await store.savePage(nid, { title: (p.title || "제목 없음") + " (사본)", html: p.html || "", text: p.text || "", links: p.links || [], parent: p.parent || null, order: (p.order ?? i) + 0.5, createdAt: t, createdBy: m, updatedAt: t, updatedBy: m, version: 1, priv: !!p.priv });
     await store.batchPages(kids(p.parent || null).map((x, k) => ({ id: x.id, data: { order: k } })));
     location.hash = "#/p/" + nid + "/edit";
   } catch (ex) { toast(errMsg(ex)); }
@@ -3803,10 +3827,10 @@ function showPage(id){
   document.title = (p.title || "제목 없음") + " · " + SPACE;
   const back = pages.filter(x => x.id !== id && (x.links || []).includes(id));
   main().innerHTML = `<div class="pagehd">${crumbsHTML(p)}<div class="pactions">${widthBtn()}
-      <button class="ibtn favb" id="pFav" data-id="${esc(id)}">☆</button><button class="btn sm subtle" id="pMap" title="이 페이지와 연결된 페이지들을 그림으로 보기">🕸 연결</button><button class="btn sm" id="pEdit" title="편집 (E)">✎ 편집</button>
+      <button class="ibtn favb" id="pFav" data-id="${esc(id)}">☆</button><button class="btn sm subtle" id="pMap" title="이 페이지와 연결된 페이지들을 그림으로 보기">🕸 연결</button>${canPriv() ? `<button class="btn sm subtle${p.priv ? " privon" : ""}" id="pPriv" title="관리자만 보기 (하위 페이지 포함)">${p.priv ? "🔒 나만 보는 중" : "🔒 나만 보기"}</button>` : ""}<button class="btn sm" id="pEdit" title="편집 (E)">✎ 편집</button>
       <button class="ibtn" id="pMore" title="더 보기">⋯</button></div></div>
     <div class="content cwv" style="${cwStyle()}">${refBoxHTML(p)}
-      <h1 class="ptitle">${esc(p.title || "제목 없음")}</h1>
+      <h1 class="ptitle">${esc(p.title || "제목 없음")}</h1>${p.priv ? `<div class="privbar">🔒 관리자만 보는 페이지예요 (하위 페이지 포함, 팀원에겐 수정 기록·댓글도 안 보여요)</div>` : ""}
       <div class="byline"><span class="avatar">${esc(initials(p.updatedBy && p.updatedBy.name))}</span>
         <span>${esc((p.createdBy && p.createdBy.name) || "")}님이 만듦 · 마지막 수정 ${esc((p.updatedBy && p.updatedBy.name) || "")} ${when(p.updatedAt)}${p.version ? ` · 버전 ${p.version}` : ""}</span></div>
       ${labelsRowHTML(p)}
@@ -3825,7 +3849,7 @@ function showPage(id){
     li.classList.toggle("done"); markDue(li); const html = sanitize(unsortClone(d).innerHTML);
     try { await store.savePage(id, { html, text: plainOf(html).slice(0, 20000) }); } catch (ex) { li.classList.toggle("done"); markDue(li); toast(errMsg(ex)); }
   });
-  $("#pEdit").onclick = () => location.hash = "#/p/" + id + "/edit"; $("#pMap").onclick = () => openLinkMap(id);
+  $("#pEdit").onclick = () => location.hash = "#/p/" + id + "/edit"; $("#pMap").onclick = () => openLinkMap(id); if ($("#pPriv")) $("#pPriv").onclick = () => togglePriv(id);
   $("#pFav").onclick = () => toggleFav(id); paintFavBtn(); wireRefBox(id); wireLabels(id); wireQuoteBtn(id);
   $("#pMore").onclick = e => showMenu([
     { label: "수정 기록", run: () => showHistory(id) },
@@ -4583,15 +4607,28 @@ async function bootCloud(){
     if (!u) { isAdmin = false; if (unsubReq) { unsubReq(); unsubReq = null; } const gm = gateMsg; gateMsg = null; showGate(gm ? gm[0] : "", gm ? gm[1] : ""); return; }
     if (signingUp) return;
     showApp(); main().innerHTML = `<div class="content"><div class="empty">불러오는 중…</div></div>`;
-    unsub = fs.collection("wiki_pages").onSnapshot(s => { setPages(s.docs.map(d => ({ id: d.id, ...d.data() }))); const first = !ready; ready = true; renderTree();
+    fs.collection("wiki_requests").limit(1).get().then(() => true, () => false).then(adm => { if (user !== u) return; isAdmin = adm;
+    unsub = privQ(fs.collection("wiki_pages")).onSnapshot(s => { const docs = s.docs.map(d => ({ id: d.id, ...d.data() })); setPages(docs); if (isAdmin && docs.some(d => d.priv === undefined)) privFill(docs); const first = !ready; ready = true; renderTree();
         if (first) { startNotes(); watchQLinks(); const m = me(); if (m.email) { const pd = fs.collection("wiki_meta").doc("people");
           pd.get().then(x => { peopleDoc = (x.exists && x.data()) || {}; const k = m.email.toLowerCase(); if (!peopleDoc[k] || peopleDoc[k].name !== m.name) pd.set({ [k]: { name: m.name, at: Date.now() } }, { merge: true }).catch(() => {}); }).catch(() => {}); } }
         if (first || !editing) route(true); else renderTree(); },
       ex => { if (/permission/i.test(ex.code || ex.message)) { if (!signingUp) showPending(u, false); } else toast("불러오지 못했어요. 새로고침해 보세요"); });
-    checkAdmin();
+    checkAdmin(); });
   });
 }
 let isAdmin = false, reqs = [], members = [], unsubReq = null, unsubMem = null;
+/* 예전 문서에 priv 표시 채우기 (관리자 화면에서 한 번) — 이게 끝나야 팀원 화면에 다 보여요 */
+let privFilling = false;
+async function privFill(docs){
+  if (privFilling) return; privFilling = true; const t = toast("‘나만 보기’ 준비 중… 창을 닫지 마세요");
+  try { const pv = new Map(docs.map(d => [d.id, !!d.priv])), ups = [];
+    for (const col of ["wiki_history", "wiki_comments"]) { const q = await fs.collection(col).get(); q.docs.forEach(x => { if (x.data().priv === undefined) ups.push([x.ref, !!pv.get(x.data().pageId)]); }); }
+    const pp = id => { let c = docs.find(d => d.id === id), g = 0; while (c && g++ < 50) { if (c.priv) return true; c = c.parent ? docs.find(d => d.id === c.parent) : null; } return false; };
+    docs.forEach(d => { if (d.priv === undefined) ups.push([fs.collection("wiki_pages").doc(d.id), d.id === HOME_ID ? false : pp(d.parent)]); });
+    for (let i = 0; i < ups.length; i += 400) { const b = fs.batch(); ups.slice(i, i + 400).forEach(([r, v]) => b.update(r, { priv: v })); await b.commit(); }
+    toast("‘나만 보기’ 준비 끝 ✔");
+  } catch (ex) { toast("준비 중 오류: " + errMsg(ex)); } privFilling = false;
+}
 function checkAdmin(){
   if (unsubReq) unsubReq(); if (unsubMem) unsubMem();
   unsubReq = fs.collection("wiki_requests").onSnapshot(s => { isAdmin = true; reqs = s.docs.map(d => ({ uid: d.id, ...d.data() })).sort((a, b) => b.at - a.at); paintAdmin(); },
