@@ -413,7 +413,9 @@ body.figsizing,body.figsizing *{cursor:nwse-resize!important;user-select:none}
 .fc-node:hover>.fc-fold,.fc-fold.on{opacity:1} .fc-fold.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:700}
 .fc-mg{position:absolute;left:8px;bottom:-11px;z-index:3;height:20px;padding:0 7px;border-radius:10px;border:1px solid var(--brand);background:var(--panel);color:var(--brand);font-size:11px;cursor:pointer;white-space:nowrap}
 .fc-mg.on,.fc-mg:hover{background:var(--brand);color:#fff}
-.fc-node.fc-merged{border-style:dashed}
+.fc-node.fc-merged{border-style:dashed;box-shadow:inset 0 3px 0 var(--gc,transparent)}
+.fc-grp{position:absolute;pointer-events:none;box-sizing:border-box;border:2px solid var(--gc);border-radius:12px;background:color-mix(in srgb,var(--gc) 7%,transparent)}
+.fc-grp>span{position:absolute;left:10px;top:2px;font-size:11.5px;font-weight:600;color:var(--gc);white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 .fc-crumb{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--sub);flex-wrap:wrap} .fc-crumb button{border:0;background:none;color:var(--brand);cursor:pointer;padding:2px 4px;border-radius:4px;font-size:12px} .fc-crumb button:hover{background:var(--hover)}
 .fc-bar button:disabled{opacity:.4;cursor:default}
 .fc-lane{position:absolute;top:0;font-size:12px;font-weight:700;color:var(--sub);padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1696,10 +1698,21 @@ function layoutFlow(data, size, dir){
     let k = 0; bl.forEach(b => { const y = b.s / b.c; for (let t = 0; t < b.c; t++, k++) P[l[k]] = y + off[k]; }); };
   const wantFrom = nb => id => { const ns = nb[id].filter(x => layer[x] !== layer[id] && P[x] != null); return ns.length ? ns.reduce((t, x) => t + ctr(x), 0) / ns.length - along(id) / 2 : P[id]; };
   for (let it = 0; it < 4; it++) { for (let L = 1; L < layers.length; L++) place(layers[L], wantFrom(tIn)); for (let L = layers.length - 2; L >= 0; L--) place(layers[L], wantFrom(tOut)); }
-  const base = H ? padTop : padLeft, minP = Math.min(...ids.map(id => P[id])); ids.forEach(id => { P[id] += base - minP; });
+  /* 이어 붙인 플로우(아이디에 ~)는 페이지별 테두리 상자로 묶이므로, 상자끼리·상자와 다른 상자가 안 겹치게 통째로 밀어 내림 (안쪽 상자부터) */
+  const gks = new Set(); ids.forEach(id => { let i = -1; while ((i = id.indexOf("~", i + 1)) >= 0) gks.add(id.slice(0, i + 1)); });
+  if (gks.size) { const dep = g => g.split("~").length - 1, memOf = g => ids.filter(x => x.startsWith(g));
+    const padOf = g => 12 + (Math.max(...memOf(g).map(x => dep(x))) - dep(g)) * 12;
+    [...gks, ""].sort((a, b) => dep(b) - dep(a)).forEach(pf => {
+      const units = ids.filter(x => x.startsWith(pf) && x.slice(pf.length).indexOf("~") < 0).map(x => ({ mem: [x], pad: 0, top: 0 }))
+        .concat([...gks].filter(k => k.startsWith(pf) && dep(k) === dep(pf) + 1).map(k => ({ mem: memOf(k), pad: padOf(k), top: H ? 18 : 0, grp: true })));
+      const ext = u => { u.s0 = Math.min(...u.mem.map(x => P[x])) - u.pad - u.top; u.s1 = Math.max(...u.mem.map(x => P[x] + along(x))) + u.pad; u.l0 = Math.min(...u.mem.map(x => layer[x])); u.l1 = Math.max(...u.mem.map(x => layer[x])); };
+      units.forEach(ext); units.sort((a, b) => a.s0 - b.s0); const done = [];
+      units.forEach(u => { let need = 0; done.forEach(v => { if (!(u.grp || v.grp) || u.l1 < v.l0 || u.l0 > v.l1) return; need = Math.max(need, v.s1 + GAP_N * .6 - u.s0); });
+        if (need > 0) { u.mem.forEach(x => P[x] += need); ext(u); } done.push(u); }); }); }
+  const base = H ? padTop : padLeft, minP = Math.min(...ids.map(id => P[id]), ...[...gks].map(g => Math.min(...ids.filter(x => x.startsWith(g)).map(x => P[x])) - (12 + (Math.max(...ids.filter(x => x.startsWith(g)).map(x => x.split("~").length)) - g.split("~").length) * 12) - (H ? 18 : 0))); ids.forEach(id => { P[id] += base - minP; });
   layers.forEach((l, L) => { const [ls, lt] = laneStart[L]; l.forEach(id => { const s = size[id];
     box[id] = H ? { x: ls + (lt - s.w) / 2 * (byid[id].s === "dec" ? 1 : 0), y: P[id], w: s.w, h: s.h } : { x: P[id], y: ls + (lt - s.h) / 2, w: s.w, h: s.h }; }); });
-  let W = 0, Ht = 0; Object.values(box).forEach(b => { W = Math.max(W, b.x + b.w); Ht = Math.max(Ht, b.y + b.h); });
+  let W = 0, Ht = 0; Object.values(box).forEach(b => { W = Math.max(W, b.x + b.w); Ht = Math.max(Ht, b.y + b.h); }); if (gks.size) { W += 30; Ht += 30; }
   /* 선 */
   const edges = []; let k = 0;
   data.edges.forEach(e => {
@@ -1805,7 +1818,15 @@ function mountFlow(el, data, opt){
     const svg = `<svg class="fc-svg" width="${L.W}" height="${L.H}"><defs>${["n", "hi", ...FLOW_COLORS.map(c => c[0]).filter(Boolean)].map(mk).join("")}</defs>${L.edges.map((x, i) =>
       `<g class="fc-e${x.e.st === "dash" ? " dash" : ""}${x.e.c ? " c-" + x.e.c : ""}${x.back ? " back" : ""}${x.side ? " side" : ""}" data-ei="${i}"><path class="hit" d="${x.d}"/><path class="ln" d="${x.d}" marker-end="url(#fa-${x.e.c || "n"})"/></g>`).join("")}</svg>`;
     const labels = L.edges.map((x, i) => x.e.l ? `<div class="fc-el" data-ei="${i}" style="left:${x.mx}px;top:${x.my}px">${esc(x.e.l)}</div>` : "").join("");
-    stage.insertAdjacentHTML("afterbegin", lanes + svg); stage.insertAdjacentHTML("beforeend", labels + `<div class="fc-tips"></div>`);
+    /* 이어 붙인 플로우: 불러온 페이지마다 테두리 상자 + 색 + 이름표 (안에 또 이어 붙이면 상자 안에 상자) */
+    const GC = ["#3b8fd9", "#4f9e2f", "#d4589f", "#e08a1e", "#8a63d2", "#14998f"], gk = [];
+    vd.nodes.forEach(n => { if (!n._m) return; let i = -1; while ((i = n.id.indexOf("~", i + 1)) >= 0) { const g = n.id.slice(0, i + 1); if (!gk.includes(g)) gk.push(g); } });
+    const groups = gk.map(g => { const mem = vd.nodes.filter(n => n.id.startsWith(g) && L.box[n.id]); if (!mem.length) return ""; const dep = g.split("~").length - 1, inner = Math.max(...mem.map(n => n.id.split("~").length - 1)) - dep;
+      const pad = 12 + inner * 12, x0 = Math.max(0, Math.min(...mem.map(n => L.box[n.id].x)) - pad), y0 = Math.max(0, Math.min(...mem.map(n => L.box[n.id].y)) - pad - 18), x1 = Math.max(...mem.map(n => L.box[n.id].x + L.box[n.id].w)) + pad, y1 = Math.max(...mem.map(n => L.box[n.id].y + L.box[n.id].h)) + pad;
+      const src = mem.find(n => n.id.slice(g.length).indexOf("~") < 0) || mem[0], pg = byId(src._m), col = GC[gk.indexOf(g) % GC.length];
+      return `<div class="fc-grp" style="--gc:${col};left:${x0}px;top:${y0}px;width:${Math.min(L.W, x1) - x0}px;height:${Math.min(L.H, y1) - y0}px"><span>📄 ${esc(pg ? pg.title || "제목 없음" : "불러온 플로우")}</span></div>`; }).join("");
+    stage.insertAdjacentHTML("afterbegin", lanes + groups + svg); stage.insertAdjacentHTML("beforeend", labels + `<div class="fc-tips"></div>`);
+    if (gk.length) stage.querySelectorAll(".fc-node.fc-merged").forEach(x => { const g = gk.filter(k => x.dataset.id.startsWith(k)).pop(); if (g) x.style.setProperty("--gc", GC[gk.indexOf(g) % GC.length]); });
     stage.style.width = L.W + "px"; stage.style.height = L.H + "px";
     if (st.fit) { st.fit = false; const avail = el.querySelector(".fc-scroll").clientWidth - 4; if (avail > 100) st.zoom = L.W > avail ? Math.max(.5, Math.floor(avail / L.W * 20) / 20) : Math.max(st.zoom, opt.big ? 1 : .85); const z = el.querySelector(".fc-zoom"); if (z) z.textContent = Math.round(st.zoom * 100) + "%"; }
     applyZoom(); paintSel(); paintTips();
