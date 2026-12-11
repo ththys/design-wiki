@@ -4542,6 +4542,24 @@ function themeMenu(anchor){
   document.body.appendChild(m); const r = anchor.getBoundingClientRect(); m.style.top = (r.bottom + 6) + "px"; m.style.left = Math.max(8, r.right - 260) + "px";
   m.onclick = e => { const b = e.target.closest("[data-th]"); if (!b) return; applyTheme(b.dataset.th); m.querySelectorAll("[data-th]").forEach(x => x.lastChild.nodeType === 3 && x.lastChild.remove()); b.insertAdjacentText("beforeend", "✓"); };
 }
+/* 구글로 가입한 계정에 비밀번호를 붙여서, 구글 창 없이 같은 이메일+비밀번호로도 로그인 (같은 계정) */
+function setPassword(){
+  const has = (user.providerData || []).some(x => x.providerId === "password");
+  modal(`<header><h2>🔑 비밀번호 ${has ? "바꾸기" : "만들기"}</h2></header><div class="mb">
+      <p style="margin:0 0 10px;color:var(--sub);font-size:13px">${has ? "" : "만들고 나면 구글 창 없이 "}<b>${esc(user.email)}</b> + 비밀번호로 로그인할 수 있어요. 지금 계정 그대로예요.</p>
+      <input id="pw1" type="password" placeholder="새 비밀번호 (6자 이상)" style="width:100%;margin-bottom:6px" autocomplete="new-password">
+      <input id="pw2" type="password" placeholder="한 번 더" style="width:100%" autocomplete="new-password"><div id="pwMsg" style="color:var(--danger,#c33);font-size:12px;margin-top:6px"></div></div>
+    <footer><button class="btn subtle" data-close>취소</button><button class="btn primary" id="pwOk">확인</button></footer>`);
+  const msg = t => $("#pwMsg").textContent = t;
+  const go = async again => { const a = $("#pw1").value, b = $("#pw2").value; if (a.length < 6) return msg("6자 이상으로 해 주세요"); if (a !== b) return msg("두 번 넣은 비밀번호가 달라요");
+    $("#pwOk").disabled = true;
+    try { if (has) await user.updatePassword(a); else await user.linkWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, a));
+      await user.reload(); closeModal(); toast(has ? "비밀번호를 바꿨어요" : "🔑 이제 이메일+비밀번호로도 로그인할 수 있어요");
+    } catch (ex) { $("#pwOk").disabled = false; const c = ex.code || "";
+      if (/requires-recent-login/.test(c) && !again) { try { const gp = (user.providerData || []).some(x => x.providerId === "google.com"); if (gp) await user.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider()); else return msg("보안을 위해 로그아웃 후 다시 로그인한 뒤 해 주세요"); return go(true); } catch { return msg("본인 확인이 안 됐어요. 로그아웃 후 다시 로그인해서 해 주세요"); } }
+      msg(/weak-password/.test(c) ? "비밀번호가 너무 쉬워요" : /credential-already-in-use|email-already-in-use/.test(c) ? "이 이메일로 따로 만든 비밀번호 계정이 이미 있어요" : /provider-already-linked/.test(c) ? "이미 비밀번호가 있어요. 새로고침 후 ‘바꾸기’로 해 주세요" : "안 됐어요: " + (c || ex.message)); } };
+  $("#pwOk").onclick = () => go(false); $("#pw2").onkeydown = e => { if (e.key === "Enter") go(false); }; $("#pw1").focus();
+}
 function wireChrome(){
   $("#logoName").textContent = SPACE; $("#spaceName").textContent = SPACE; $("#spaceIcon").textContent = initials(SPACE);
   $("#themeBtn").onclick = e => themeMenu(e.currentTarget); paintTheme();
@@ -4550,7 +4568,7 @@ function wireChrome(){
   $("#addRoot").onclick = () => goTo("#/new");
   $("#navBtn").onclick = () => document.body.classList.toggle("navopen");
   $("#meBtn").onclick = e => showMenu([{ head: user ? (user.displayName ? user.displayName + " · " : "") + (user.email || "") : "이 브라우저에만 저장 중" },
-    ...(user ? [{ label: "로그아웃", run: () => auth.signOut() }] : [])], e.currentTarget);
+    ...(user ? [{ label: (user.providerData || []).some(x => x.providerId === "password") ? "🔑 비밀번호 바꾸기" : "🔑 비밀번호 만들기 (이메일로도 로그인)", run: setPassword }, { label: "로그아웃", run: () => auth.signOut() }] : [])], e.currentTarget);
   wireTree(); wireSearch(); wireKeys(); wireSideResize(); paintQLinks();
   $("#keysBtn").onclick = showKeys; $("#noteBtn").onclick = e => noteMenu(e.currentTarget);
 }
