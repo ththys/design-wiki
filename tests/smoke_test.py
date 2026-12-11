@@ -1093,6 +1093,16 @@ with sync_playwright() as p:
     pg.evaluate("closeModal()"); pg.wait_for_timeout(150)
     check("연결 보기에서 빼기·빼 둔 페이지 칸·다시 넣기", not any("용어집" in x for x in names) and len(names) == 2 and any("용어집" in x for x in chip) and n_all == 3 and grey == 1 and names2 == 3 and chip2 == 0, f"{names},{chip},{n_all},{grey},{names2},{chip2}")
 
+    # 수정 기록 '전체 보기'에서 바뀐 곳 표시 (새로 생김·고침·지움)
+    pg.evaluate("""() => { const d = JSON.parse(localStorage.getItem('wiki-v1')); const by = {email:'kim@x.com',name:'김기획'};
+      d.pages.push({id:'hv1',title:'기록',html:'<ul><li>공격할 때 몬스터가 가드</li></ul><p>그대로</p><p>새 줄</p>',parent:null,order:160,createdAt:1,updatedAt:2,createdBy:by,updatedBy:by,version:2,priv:false});
+      d.history.push({id:'hvh',pageId:'hv1',title:'기록',html:'<ul><li>공격할 때 가드</li><li>지운 줄</li></ul><p>그대로</p>',version:1,at:1,by,priv:false}); localStorage.setItem('wiki-v1', JSON.stringify(d)); }""")
+    pg.goto(URL + "#/"); pg.reload(); pg.wait_for_timeout(500); pg.goto(URL + "#/p/hv1"); pg.wait_for_timeout(300)
+    pg.evaluate("showHistory('hv1')"); pg.wait_for_timeout(500); pg.locator('[data-hm="full"]').click(); pg.wait_for_timeout(300)
+    hv = [pg.locator("#hv .hv-add").count(), pg.locator("#hv .hv-chg").count(), pg.locator("#hv .hv-del").count(), pg.locator("#hv .hv-old").count()]
+    pg.evaluate("closeModal()"); pg.wait_for_timeout(150)
+    check("수정 기록 전체 보기에 바뀐 곳 색 표시", hv == [1, 1, 1, 1], str(hv))
+
     check("자바스크립트 오류 없음", not errs, "; ".join(errs[:3]))
     b.close()
 srv.shutdown()
